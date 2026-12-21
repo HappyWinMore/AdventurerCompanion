@@ -1,0 +1,13 @@
+## Interface: 16001
+## Title: Adventurer Companion
+## Notes: View equipped gear, talents and professions across your Syndicator characters.
+## Version: 0.5.0
+## Author: HappyWinMore
+## IconTexture: Interface\AddOns\AdventurerCompanion\assets\minimap-icon.tga
+## SavedVariables: AC_DATA, AC_SETTINGS
+## Dependencies: Syndicator
+## OptionalDeps: EllesmereUI, EllesmereUIBlizzardSkin, EllesmereUIDataBars
+libs\LibDBIcon-1.0\embeds.xml
+libs\LibDBIcon-1.0\LibDBIcon-1.0\LibDBIcon-1.0.lua
+
+AdventurerCompanion.lua

@@ -1,0 +1,15 @@
+# Standardise text file line endings
+* text=auto
+
+*.lua text eol=lf
+*.toc text eol=lf
+*.md text eol=lf
+*.txt text eol=lf
+.gitignore text eol=lf
+.gitattributes text eol=lf
+
+# Binary image files
+*.webp binary
+*.png binary
+*.jpg binary
+*.jpeg binary

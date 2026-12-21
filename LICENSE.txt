@@ -1,0 +1,24 @@
+Adventurer Companion — Original Code Licence
+Copyright (c) 2026 HappyWinMore. All rights reserved.
+
+Permission is granted to download, install, copy as necessary for installation
+and backup, and use the original addon code free of charge for personal,
+non-commercial gameplay. Users may report bugs and suggest improvements.
+Distribution through channels expressly authorised by the copyright owner
+is permitted within the scope of that authorisation.
+
+Except as expressly permitted above or by applicable law, no permission is
+granted to modify, republish, redistribute, sell, commercially exploit, or
+incorporate the original addon code into another product without prior
+written permission from the copyright owner. Republishing under another
+name and distributing modified versions are not permitted.
+
+Third-party material: the talent definition mapping derived from WoWSims
+Forever is separately licensed under the MIT licence in LICENSE-WoWSims.txt.
+Nothing in this licence restricts rights granted under that MIT licence.
+
+The original addon is provided as is, without warranty of any kind, to the
+extent permitted by applicable law. To the extent permitted by applicable
+law, the copyright owner is not liable for loss or damage arising from its
+use. Nothing in these terms excludes rights or remedies that cannot lawfully
+be excluded.

@@ -1,0 +1,92 @@
+name: Package and Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Build and publish addon
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Validate release version
+        shell: bash
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          TOC_VERSION=$(sed -n 's/^## Version:[[:space:]]*//p' AdventurerCompanion.toc | tr -d '\r')
+
+          if [[ "$VERSION" != "$TOC_VERSION" ]]; then
+            echo "ERROR: Tag version does not match TOC version."
+            echo "Tag version: $VERSION"
+            echo "TOC version: $TOC_VERSION"
+            exit 1
+          fi
+
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+          echo "Version validated: $VERSION"
+
+      - name: Validate Lua syntax
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y lua5.1
+          luac5.1 -p AdventurerCompanion.lua
+
+      - name: Package addon
+        run: |
+          mkdir -p build/AdventurerCompanion/assets
+          mkdir -p build/AdventurerCompanion/libs
+          mkdir -p dist
+
+          cp AdventurerCompanion.lua build/AdventurerCompanion/
+          cp AdventurerCompanion.toc build/AdventurerCompanion/
+          cp Bindings.xml build/AdventurerCompanion/
+          cp LICENSE.txt build/AdventurerCompanion/
+          cp LICENSE-WoWSims.txt build/AdventurerCompanion/
+          cp THIRD-PARTY-LICENSES.md build/AdventurerCompanion/
+
+          cp assets/minimap-icon.tga build/AdventurerCompanion/assets/
+          cp -r libs/LibDBIcon-1.0 build/AdventurerCompanion/libs/
+
+          cd build
+          zip -r "../dist/AdventurerCompanion-${VERSION}-forever.zip" AdventurerCompanion
+
+      - name: Verify package contents
+        run: |
+          set -e
+
+          ZIP="dist/AdventurerCompanion-${VERSION}-forever.zip"
+
+          unzip -t "$ZIP"
+          unzip -l "$ZIP"
+
+          for FILE in \
+            AdventurerCompanion.lua \
+            AdventurerCompanion.toc \
+            Bindings.xml \
+            assets/minimap-icon.tga \
+            libs/LibDBIcon-1.0/embeds.xml \
+            libs/LibDBIcon-1.0/LibStub/LibStub.lua \
+            libs/LibDBIcon-1.0/CallbackHandler-1.0/CallbackHandler-1.0.lua \
+            libs/LibDBIcon-1.0/LibDataBroker-1.1/LibDataBroker-1.1.lua \
+            libs/LibDBIcon-1.0/LibDBIcon-1.0/LibDBIcon-1.0.lua
+          do
+            unzip -p "$ZIP" "AdventurerCompanion/$FILE" > /dev/null
+          done
+
+      - name: Publish GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" \
+            "dist/AdventurerCompanion-${VERSION}-forever.zip" \
+            --title "Adventurer Companion v${VERSION}" \
+            --notes-file RELEASE.md \
+            --verify-tag
