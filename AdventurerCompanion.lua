@@ -6,6 +6,8 @@
 -- or republication of this software is prohibited
 -- without prior written permission from the copyright owner.
 
+local addonName, AC = ...
+
 -- Persistent addon settings
 local function initialiseSettings()
     if type(AC_SETTINGS) ~= "table" then
