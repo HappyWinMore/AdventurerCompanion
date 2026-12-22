@@ -8,31 +8,6 @@
 
 local addonName, AC = ...
 
--- Persistent addon settings
-local function initialiseSettings()
-    if type(AC_SETTINGS) ~= "table" then
-        AC_SETTINGS = {}
-    end
-
-    if type(AC_SETTINGS.minimap) ~= "table" then
-        AC_SETTINGS.minimap = {}
-    end
-
-    if AC_SETTINGS.minimap.hide == nil then
-        AC_SETTINGS.minimap.hide = false
-    end
-end
-
-local settingsLoader = CreateFrame("Frame")
-settingsLoader:RegisterEvent("ADDON_LOADED")
-
-settingsLoader:SetScript("OnEvent", function(self, event, addonName)
-    if addonName == "AdventurerCompanion" then
-        initialiseSettings()
-        self:UnregisterEvent("ADDON_LOADED")
-    end
-end)
-
 -- Main window and native character dropdown
 local f = CreateFrame('Frame','ACFrame',UIParent,'BasicFrameTemplateWithInset')
 f:SetSize(490,490); f:SetPoint('CENTER'); f:SetMovable(true); f:EnableMouse(true); f:RegisterForDrag('LeftButton'); f:SetScript('OnDragStart',f.StartMoving); f:SetScript('OnDragStop',f.StopMovingOrSizing); f:Hide()
