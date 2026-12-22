@@ -13,4 +13,5 @@ Core\Settings.lua
 Data\Syndicator.lua
 Data\Characters.lua
 Data\Talents.lua
+Data\Professions.lua
 AdventurerCompanion.lua

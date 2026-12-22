@@ -415,18 +415,9 @@ local function readTalents()
     return AC.Talents.Read()
 end
 
--- Profession snapshot collection
+-- Profession collection
 local function readProfessions()
- if GetProfessions and GetProfessionInfo then
-  local result={}; local ids={GetProfessions()}
-  for i=1,6 do
-   if ids[i] then
-    local name,_,rank,maxRank=GetProfessionInfo(ids[i])
-    if name and type(rank)=='number' and type(maxRank)=='number' then result[#result+1]={name=name,rank=rank,maxRank=maxRank} end
-   end
-  end
-  return result
- end
+    return AC.Professions.Read()
 end
 
 -- Update the logged-in character only
