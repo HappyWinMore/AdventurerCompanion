@@ -9,6 +9,6 @@
 ## OptionalDeps: EllesmereUI, EllesmereUIBlizzardSkin, EllesmereUIDataBars
 libs\LibDBIcon-1.0\embeds.xml
 libs\LibDBIcon-1.0\LibDBIcon-1.0\LibDBIcon-1.0.lua
-
 Core\Settings.lua
+Data\Syndicator.lua
 AdventurerCompanion.lua

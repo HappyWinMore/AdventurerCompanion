@@ -351,7 +351,9 @@ for i,id in ipairs(right) do make(id,442,-105-(i-1)*40) end
 for i,id in ipairs(bottom) do make(id,226+(i-2)*125,-440) end
 
 -- Syndicator data access and supplementary character metadata
-local function chars() return type(SYNDICATOR_DATA)=='table' and SYNDICATOR_DATA.Characters or {} end
+local function chars()
+    return AC.Syndicator.GetCharacters()
+end
 -- Supplementary metadata only; equipment remains owned by Syndicator.
 local function metadata(key)
  return type(AC_DATA)=='table' and type(AC_DATA[key])=='table' and AC_DATA[key] or nil
