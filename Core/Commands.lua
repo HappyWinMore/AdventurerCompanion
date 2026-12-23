@@ -10,6 +10,13 @@ local addonName, AC = ...
 
 AC.Commands = {}
 
+AC.Commands = {}
+
+_G.SLASH_ACDEBUG1 = "/acdebug"
+_G.SLASH_AC1 = "/ac"
+_G.BINDING_HEADER_AC = "Adventurer Companion"
+_G.BINDING_NAME_AC_TOGGLE = "Toggle Adventurer Companion"
+
 local function professionCount(record)
     return record and type(record.professions) == "table" and #record.professions or nil
 end
@@ -50,6 +57,14 @@ function AC.Commands.Register(app)
         print("AC exchange records:", "requests", summary.requests, "outgoing", summary.outgoing,
             "notes", summary.notes, "protected", summary.protected)
         print("AC current bag API:", AC.Inventory.ScanCurrentBags() and "readable" or "unavailable")
+        local skills = record and record.skills
+        local skillCount = 0
+        if type(skills) == "table" then
+            for _, learned in pairs(skills) do if learned == true then skillCount = skillCount + 1 end end
+        end
+        print("AC weapon/armor skills:", type(skills) == "table" and skillCount or "not recorded")
+        local recipes, scanned = AC.Recipes.List()
+        print("AC known recipe scans:", scanned, "simple recipes:", #recipes)
     end
 
     -- Preserve native binding action and slash command identifiers.

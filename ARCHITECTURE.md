@@ -22,14 +22,19 @@ load order. All modules share the private addon namespace using
 | Data/Characters.lua | Resolve the current character's Syndicator key. |
 | Data/Talents.lua | Read talent distribution and specialization through existing client API paths. |
 | Data/Professions.lua | Read skill snapshots for the logged-in character. |
+| Data/Training.lua | Collect readable numeric learned weapon/armor skill IDs for the logged-in character. |
 | Data/Metadata.lua | Read and update supplementary character records in existing AC_DATA. |
 | Data/Items.lua | Normalize item IDs and links, validate quantities, and capture an explicit item cursor. |
 | Data/Inventory.lua | Read live carried containers and Syndicator saved bag/bank counts without persistent duplication. |
 | Data/ExchangeStore.lua | Initialize and validate the independent account-wide Exchange ledger. |
 | Data/Exchange.lua | Requests, queue reservations, explicit reconciliation, protection and notes. |
+| Data/Gear.lua | Resolve exact item variants and tooltip metadata; conservative equip eligibility and role-weighted comparison. |
+| Data/Recipes.lua | Session-local, current-character recipe and reagent discovery; material availability. |
+| Data/Upgrades.lua | Read-only ranked bag/craft candidate allocation, fresh validation before explicit ledger actions. |
 | UI/CharacterViewer.lua | Create the viewer controls, render equipment/details, manage the selected key and notify the controller of changes. |
 | UI/SettingsWindow.lua | Create the settings UI and manage keybinding capture. |
 | UI/Windows.lua | Compose the viewer and settings windows; expose the internal window controller. |
+| UI/UpgradeSlots.lua | Adjacent candidate icons, bag/craft toggle, comparison tooltip and modifier-click actions. |
 | UI/ExchangePanel.lua | Collapsible side drawer, item grid, quantity controls, notes and selection-aware rendering. |
 | Integrations/DataBroker.lua | Standard LibDataBroker launcher and LibDBIcon registration/visibility. |
 | Integrations/Ellesmere.lua | Optional skin registration using existing native controls. |
@@ -42,7 +47,10 @@ load order. All modules share the private addon namespace using
   SavedVariables.
 - **AC_DATA** retains its original layout: one supplementary character
   record per Syndicator character key. Existing records are retained and
-  updated in place; only the logged-in character is collected.
+  updated in place; only the logged-in character is collected. Batch 4 adds
+  the optional `skills` table of positively observed numeric skill IDs.
+  Earlier records without it remain usable. Recipe catalogues, item-cache
+  results and recommendation scores are session-local, never persisted.
 - **AC_SETTINGS** retains its original layout, including the minimap table
   passed directly to LibDBIcon. The table is initialized after the addon's
   own ADDON_LOADED event. Do not replace it while LibDBIcon is using it.
@@ -151,10 +159,25 @@ the UI cannot write directly to the saved ledger.
 See EXCHANGE.md for behavior, conservative decisions, API reference links and
 live-client acceptance tests.
 
+### Upgrade service boundaries (Batch 4)
+
+`AC.App.Upgrades` attaches the adjacent candidate controls while preserving
+all original equipment coordinates. `AC.Upgrades.Find(recipientKey, mode)`
+returns candidate rows indexed by the existing viewer's 1-based slot index.
+The Syndicator equipped array is read using the established slot+1 mapping.
+These transient results are not a mail eligibility guarantee. On deliberate
+Ctrl-click, `Queue` or `RequestMaterials` computes fresh results, checks the
+exact candidate and calls the existing Exchange service. Protection and stock
+checks are never bypassed, and no inventory movement APIs are used. The new
+skill collection is supplementary, not the trainer/TomTom UI planned later.
+
+See UPGRADES.md for scoring, compatibility limitations, controls and the
+full live-client acceptance checklist.
+
 ### Next planned work
 
-Batch 4: conservative bag equipment and craftable recipe upgrade discovery,
-integrating with the same queue and protection services. Batch 5: mailbox
+Batch 5: mailbox
 preparation and confirmed reconciliation, retaining manual final Send.
-Batch 6: training and optional TomTom. Batch 7: live regression and release.
-Nothing in Batch 3 invokes mail, equip, craft, delete or sell APIs.
+Batch 6: training and optional TomTom. Batch 7: live regression and visual
+refinements. Batch 8: documentation and release. Nothing in Batches 3–4
+invokes mail, equip, craft, delete or sell APIs.

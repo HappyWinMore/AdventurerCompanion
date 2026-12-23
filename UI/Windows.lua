@@ -84,7 +84,10 @@ function AC.Windows.Create()
     end
 
     function app.RefreshVisible()
-        if frame:IsShown() then refresh() end
+        if frame:IsShown() then
+            refresh()
+            if app.Upgrades then app.Upgrades.Refresh() end
+        end
     end
 
     -- Internal extension point. The returned function removes this

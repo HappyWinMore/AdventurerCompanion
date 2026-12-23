@@ -14,11 +14,15 @@ Data\Syndicator.lua
 Data\Characters.lua
 Data\Talents.lua
 Data\Professions.lua
+Data\Training.lua
 Data\Metadata.lua
 Data\Items.lua
 Data\Inventory.lua
 Data\ExchangeStore.lua
 Data\Exchange.lua
+Data\Gear.lua
+Data\Recipes.lua
+Data\Upgrades.lua
 Core\Collection.lua
 Core\Commands.lua
 Integrations\DataBroker.lua
@@ -28,4 +32,5 @@ UI\SettingsWindow.lua
 UI\CharacterViewer.lua
 UI\Windows.lua
 UI\ExchangePanel.lua
+UI\UpgradeSlots.lua
 AdventurerCompanion.lua

@@ -2,7 +2,7 @@
 
 Copyright © 2026 HappyWinMore. All rights reserved.
 
-## Development checkpoint: Batch 3 implemented
+## Development checkpoint: Batch 4 implemented
 
 This is a development checkpoint based on v0.5.0, not a new public release.
 Batch 1 introduced the offline testing infrastructure and fixed release
@@ -10,10 +10,13 @@ packaging. Batch 2 separated the remaining core responsibilities. Batch 3
 implements the collapsible Character Exchange drawer, account-wide ledger,
 protected quest items, shared notes and DataBroker summary. AC_EXCHANGE is
 a new SavedVariables table; the existing AC_DATA and AC_SETTINGS layouts,
-version, artwork and bundled library code remain unchanged.
+version, artwork and bundled library code remain unchanged. Batch 4 adds
+positive learned weapon/armor skill metadata, slot-level bag/craft upgrade
+recommendations and explicit queue/material-request actions. The recipe
+catalogue is transient only. No automatic mailing or crafting is performed.
 
-See ARCHITECTURE.md for module boundaries and EXCHANGE.md for usage and
-specific live-client acceptance tests.
+See ARCHITECTURE.md for module boundaries and EXCHANGE.md and UPGRADES.md
+for usage and specific live-client acceptance tests.
 
 ### Local checks (Windows / PowerShell)
 
@@ -27,8 +30,8 @@ git status --short
 ```
 
 Check that the compiler and interpreter report Lua 5.1. A nonzero exit code
-indicates a failure; do not ignore it. Expected Batch 3 baseline: 38 Lua files compile
-and 161 Lua tests pass.
+indicates a failure; do not ignore it. Expected Batch 4 baseline: 44 Lua files compile
+and 203 Lua tests pass.
 
 Optional local packaging checks require Python 3.9 or later (standard library
 only; use `python` or `py -3`, depending on your Windows installation):
@@ -38,8 +41,8 @@ python .\tests\PackageTest.py
 python .\tools\Package-Addon.py
 ```
 
-The seven Python tests verify archive contents, tag/TOC version mismatches,
-missing data/integration/Exchange modules, missing nested XML dependencies and
+The eight Python tests verify archive contents, tag/TOC version mismatches,
+missing data/integration/Exchange/upgrade modules, missing nested XML dependencies and
 inclusion of future TOC modules. The second command writes a local, verified ZIP under the ignored
 `dist/` directory. It does not upload or publish anything.
 
@@ -75,6 +78,15 @@ inclusion of future TOC modules. The second command writes a local, verified ZIP
   shared notes, drawer geometry, grid expansion, input/drag paths, explicit
   confirmations, current-versus-selected alt routing and modern/legacy
   protected-item tooltip callbacks. Broker summaries use the existing launcher.
+- Batch 4: 42 additional tests for training collection, conservative armor
+  progression, weapon/dual-wield compatibility, paired slots, exact random
+  variants, unknown item/alt data, weighted stats and weapon DPS, tooltip
+  restrictions, protected/bound/reserved stock and stale queue actions.
+  Recipe tests cover current-player/own-profession identity, deterministic
+  recipes, linked/guild exclusion, session cache, material aggregation,
+  protection, reservation accounting and duplicate-safe material requests.
+  UI tests cover selection, slot attachment, mode toggling, tooltips,
+  modifier clicks, protection refresh and coalesced bag events.
 
 The simulator is deliberately limited to the calls used by Adventurer
 Companion. Unknown frame methods are not silently accepted.
@@ -131,8 +143,8 @@ Do not treat the simulated tests as a substitute for that final game check.
 
 ### Next development batch
 
-Continue with Batch 4 (gear and craftable-upgrade discovery) once this patch
-is reviewed. Manual mail preparation and skills/trainer navigation remain
-separate future work. Sending mail always requires the player's final Send
-action. In-game verification of all Batch 3 UI and client APIs is still
-mandatory; see EXCHANGE.md.
+Continue with Batch 5 (mailbox preparation and confirmed reconciliation)
+once this patch is reviewed. Manual final Send remains mandatory. The
+skills/trainer navigation UI is still a separate future batch. In-game
+verification of Batch 3 and Batch 4 UI and client APIs is mandatory;
+see EXCHANGE.md and UPGRADES.md.

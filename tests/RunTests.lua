@@ -50,4 +50,6 @@ dofile("tests/IntegrationTest.lua")(T)
 dofile("tests/ExchangeTest.lua")(T)
 dofile("tests/ExchangeUITest.lua")(T)
 
+dofile("tests/UpgradeTest.lua")(T)
+
 os.exit(T.summary() and 0 or 1)

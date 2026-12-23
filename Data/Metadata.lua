@@ -50,6 +50,13 @@ function AC.Metadata.Collect()
         record.professions = professions
     end
 
+    if AC.Training then
+        local success, skills = pcall(AC.Training.Read)
+        if success and type(skills) == "table" then
+            record.skills = skills
+        end
+    end
+
     record.updated = time()
     return key, record
 end

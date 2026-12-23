@@ -12,6 +12,7 @@ local addonName, AC = ...
 -- Keep game logic, UI construction and optional integrations in their modules.
 AC.App = AC.Windows.Create()
 AC.App.Exchange = AC.ExchangePanel.Attach(AC.App)
+AC.App.Upgrades = AC.UpgradeSlots.Attach(AC.App)
 AC.ProtectedTooltips.Start()
 AC.Collection.Start(AC.App.RefreshVisible)
 AC.Commands.Register(AC.App)
