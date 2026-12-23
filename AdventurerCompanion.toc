@@ -4,7 +4,7 @@
 ## Version: 0.5.0
 ## Author: HappyWinMore
 ## IconTexture: Interface\AddOns\AdventurerCompanion\assets\minimap-icon.tga
-## SavedVariables: AC_DATA, AC_SETTINGS, AC_EXCHANGE
+## SavedVariables: AC_DATA, AC_SETTINGS, AC_EXCHANGE, AC_MAIL_DISPATCH
 ## Dependencies: Syndicator
 ## OptionalDeps: EllesmereUI, EllesmereUIBlizzardSkin, EllesmereUIDataBars
 libs\LibDBIcon-1.0\embeds.xml
@@ -19,7 +19,11 @@ Data\Metadata.lua
 Data\Items.lua
 Data\Inventory.lua
 Data\ExchangeStore.lua
+Data\MailStore.lua
 Data\Exchange.lua
+Data\MailPlan.lua
+Integrations\MailClient.lua
+Data\MailDispatch.lua
 Data\Gear.lua
 Data\Recipes.lua
 Data\Upgrades.lua
@@ -33,4 +37,5 @@ UI\CharacterViewer.lua
 UI\Windows.lua
 UI\ExchangePanel.lua
 UI\UpgradeSlots.lua
+UI\MailPanel.lua
 AdventurerCompanion.lua

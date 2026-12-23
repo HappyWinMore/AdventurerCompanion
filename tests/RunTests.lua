@@ -52,4 +52,6 @@ dofile("tests/ExchangeUITest.lua")(T)
 
 dofile("tests/UpgradeTest.lua")(T)
 
+dofile("tests/MailDispatchTest.lua")(T)
+
 os.exit(T.summary() and 0 or 1)

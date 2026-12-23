@@ -9,13 +9,10 @@
 local addonName, AC = ...
 
 AC.Commands = {}
-
-AC.Commands = {}
-
-_G.SLASH_ACDEBUG1 = "/acdebug"
 _G.SLASH_AC1 = "/ac"
-_G.BINDING_HEADER_AC = "Adventurer Companion"
 _G.BINDING_NAME_AC_TOGGLE = "Toggle Adventurer Companion"
+_G.BINDING_HEADER_AC = "Adventurer Companion"
+_G.SLASH_ACDEBUG1 = "/acdebug"
 
 local function professionCount(record)
     return record and type(record.professions) == "table" and #record.professions or nil
@@ -24,7 +21,6 @@ end
 function AC.Commands.Register(app)
     -- Support diagnostics retain the original output and use the same
     -- selected-character and metadata accessors as the viewer.
-    SLASH_ACDEBUG1 = "/acdebug"
     SlashCmdList.ACDEBUG = function()
         AC.Metadata.Collect()
         local selected = app.GetSelectedKey()
@@ -68,9 +64,6 @@ function AC.Commands.Register(app)
     end
 
     -- Preserve native binding action and slash command identifiers.
-    BINDING_HEADER_AC = "Adventurer Companion"
-    BINDING_NAME_AC_TOGGLE = "Toggle Adventurer Companion"
-    SLASH_AC1 = "/ac"
 
     SlashCmdList.AC = function(msg)
         msg = (msg or ""):lower():match("^%s*(.-)%s*$")
@@ -82,6 +75,7 @@ function AC.Commands.Register(app)
             app.Exchange.Toggle()
             return
         end
+        if msg == "mail" then app.Mail.Toggle(); return end
         app.ToggleViewer()
     end
 end

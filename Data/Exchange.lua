@@ -217,6 +217,9 @@ function E.AddOutgoing(recipient, value, quantity)
             break
         end
     end
+    if existing and AC.MailStore and AC.MailStore.IsReserved(existing.id) then
+        return nil, "Resolve this pending mail dispatch before editing its queue."
+    end
     local total = qty + (existing and existing.quantity or 0)
     if not amount(total) then return nil, "Quantity exceeds the limit." end
     local ok
@@ -247,6 +250,7 @@ function E.EditOutgoing(id, quantity)
     if not data then return nil, err end
     local record, qty = data.outgoing[id], amount(quantity)
     if not record or not qty then return nil, "Invalid outgoing record or quantity." end
+    if AC.MailStore and AC.MailStore.IsReserved(id) then return nil, "Pending mail dispatch; reconcile first." end
     if qty > record.quantity then
         if current() ~= record.sender then return nil, "Increase quantities only on the sending character." end
         local ok
@@ -264,6 +268,7 @@ function E.RecordTransfer(id, quantity)
     local record, qty = data.outgoing[id], amount(quantity)
     if not record or not qty or qty > record.quantity then return nil, "Invalid outgoing quantity." end
     if current() ~= record.sender then return nil, "Confirm completion on the sending character." end
+    if AC.MailStore and AC.MailStore.IsReserved(id) then return nil, "Pending mail dispatch; reconcile first." end
     if E.IsProtected(record.itemID) then return nil, "Protection blocks this queue; remove the reservation or protection first." end
     local request = matchingRequest(data, record.recipient, record.itemID)
     if request then
@@ -274,6 +279,44 @@ function E.RecordTransfer(id, quantity)
     stamp(record)
     if record.quantity == 0 then data.outgoing[id] = nil end
     return changed(record)
+end
+
+-- Atomic ledger reconciliation of the current sender's saved journal.
+-- Only readback-verified quantities are counted; no native mail action.
+function E.RecordDispatch(sender, entry)
+    local data, err = AC.ExchangeStore.Get()
+    if not data then return nil, err end
+    local journal = AC.MailStore and AC.MailStore.Get()
+    if current() ~= sender or not journal or journal.pending[sender] ~= entry then
+        return nil, "Dispatch does not match current sender."
+    end
+    local total = 0
+    for id, line in pairs(entry.lines) do
+        local r = data.outgoing[id]
+        if not r or r.sender ~= sender or r.recipient ~= entry.recipient
+            or r.itemID ~= line.itemID or r.itemKey ~= line.itemKey
+            or r.quantity < line.quantity or E.IsProtected(r) then
+            return nil, "Queue or protection changed; reconcile manually."
+        end
+        total = total + line.verified
+    end
+    if total == 0 then return nil, "No verified attachments; use manual reconciliation after releasing the journal." end
+    for id, line in pairs(entry.lines) do
+        if line.verified > 0 then
+            local r = data.outgoing[id]
+            local request = matchingRequest(data, r.recipient, r.itemID)
+            if request then
+                request.fulfilled = math.min(request.quantity, request.fulfilled + line.verified)
+                stamp(request)
+            end
+            r.quantity = r.quantity - line.verified
+            stamp(r)
+            if r.quantity == 0 then data.outgoing[id] = nil end
+        end
+    end
+    -- Consume the journal atomically with the ledger changes.
+    journal.pending[sender] = nil
+    return true
 end
 
 function E.AddProtection(recipient, value, quantity, note)
@@ -340,12 +383,17 @@ function E.Remove(kind, id)
     if not data then return nil, err end
     local record = kinds[kind] and data[kind][id]
     if not record then return nil, "Record no longer exists." end
+    if kind == "outgoing" and AC.MailStore and AC.MailStore.IsReserved(id) then
+        return nil, "Pending mail dispatch; reconcile first."
+    end
     if kind == "requests" and E.QueuedForRequest(record.recipient, record.itemID) > 0 then
         return nil, "Remove or reconcile matching outgoing queues before cancelling this request."
     end
     data[kind][id] = nil
     return changed(record)
 end
+
+function E.NotifyChanged() changed(true) end
 
 function E.Summary()
     local summary = { requests = 0, outgoing = 0, notes = 0, protected = 0, blocked = 0 }

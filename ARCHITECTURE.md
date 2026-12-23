@@ -176,8 +176,21 @@ full live-client acceptance checklist.
 
 ### Next planned work
 
-Batch 5: mailbox
-preparation and confirmed reconciliation, retaining manual final Send.
+Batch 5: mailbox preparation and explicit reconciliation implemented; live validation pending.
 Batch 6: training and optional TomTom. Batch 7: live regression and visual
 refinements. Batch 8: documentation and release. Nothing in Batches 3–4
 invokes mail, equip, craft, delete or sell APIs.
+
+### Mail preparation boundaries (Batch 5)
+
+`AC.MailPlan` builds transient plans from current carried slots and exact
+variant/generic reservations. `AC.MailClient` is the only module that writes
+native draft fields or moves items to mail attachments. `AC.MailDispatch`
+checks a fresh plan, records a pending journal, verifies every attachment
+readback and halts on uncertainty. `AC.MailStore` initializes a separate
+versioned SavedVariables journal; no inventory locations are persisted.
+`AC.App.Mail` displays current requests/outgoing groups and pending review.
+`AC.Exchange.RecordDispatch` validates all journal lines before atomic ledger
+reconciliation, and is called only by explicit user confirmation. Mail
+events never mutate fulfilment. See MAIL.md for the conservative compatibility
+conditions, manual fallback and live acceptance checks. No SendMail call.

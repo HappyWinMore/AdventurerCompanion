@@ -16,6 +16,7 @@ Desktop.ini
 AC_DATA.lua
 AC_SETTINGS.lua
 AC_EXCHANGE.lua
+AC_MAIL_DISPATCH.lua
 *.lua.bak
 
 # Local environment and secrets

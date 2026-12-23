@@ -35,6 +35,16 @@ function AC.Metadata.Collect()
     local record = AC.Metadata.Get(key) or {}
     AC_DATA[key] = record
     record.level = level
+    -- Fresh observations only; nil means unknown, never assume eligibility.
+    record.faction, record.selfFound = nil, nil
+    if UnitFactionGroup then
+        local ok, faction = pcall(UnitFactionGroup, "player")
+        if ok and (faction == "Horde" or faction == "Alliance") then record.faction = faction end
+    end
+    if _G.C_PlayerInfo and _G.C_PlayerInfo.IsSelfFoundActive then
+        local ok, selfFound = pcall(_G.C_PlayerInfo.IsSelfFoundActive)
+        if ok and type(selfFound) == "boolean" then record.selfFound = selfFound end
+    end
 
     local ok, spec, points = pcall(AC.Talents.Read)
     if ok and type(spec) == "string" then

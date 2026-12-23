@@ -184,3 +184,11 @@ unchanged. No game SavedVariables file is included in the project update.
 - Verify shared notes and the existing DataBroker tooltip; confirm no
   addon restrictions or BugSack errors.
 - Repeat the existing viewer regression checklist in TESTING.md.
+
+
+### Mail preparation (Batch 5)
+
+Use `/ac mail` or visit a mailbox to review outgoing recipients and outstanding
+requests. The existing queue is not proof of delivery. The separate dispatch
+journal locks its queued lines until explicit reconciliation or release.
+Actual Send remains entirely in the native game window; see MAIL.md.

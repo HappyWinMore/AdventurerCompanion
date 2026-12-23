@@ -143,8 +143,19 @@ Do not treat the simulated tests as a substitute for that final game check.
 
 ### Next development batch
 
-Continue with Batch 5 (mailbox preparation and confirmed reconciliation)
-once this patch is reviewed. Manual final Send remains mandatory. The
+Batch 5 implements mailbox preparation and explicit reconciliation.
+Continue with Batch 6 once Batch 5 local tests and CI are green. Manual final Send remains mandatory. The
 skills/trainer navigation UI is still a separate future batch. In-game
 verification of Batch 3 and Batch 4 UI and client APIs is mandatory;
 see EXCHANGE.md and UPGRADES.md.
+
+
+### Batch 5 mailbox regression coverage
+
+`tests/MailDispatchTest.lua` uses simulated native draft fields, actual slot
+reads, stack splitting and attachment readback. It tests preservation of
+existing drafts, protection, reservations, capacity, postage, unsupported
+APIs, explicit confirmation, cancellation, reload and partial/unverified
+attachment failure. No test invokes a live game client. The fake SendMail
+function fails if called by the addon. Package tests require the new runtime
+mail modules. See MAIL.md for live verification requirements.
