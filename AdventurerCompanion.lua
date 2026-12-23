@@ -8,20 +8,8 @@
 
 local addonName, AC = ...
 
--- Main window and native character dropdown
-local f = CreateFrame('Frame', 'ACFrame', UIParent, 'BasicFrameTemplateWithInset')
-f:SetSize(490, 490)
-f:SetPoint('CENTER')
-f:SetMovable(true)
-f:EnableMouse(true)
-f:RegisterForDrag('LeftButton')
-f:SetScript('OnDragStart', f.StartMoving)
-f:SetScript('OnDragStop', f.StopMovingOrSizing)
-f:Hide()
-local title = f:CreateFontString(nil, 'OVERLAY', 'GameFontHighlight')
-title:SetPoint('TOP', 0, -7)
-title:SetText('Adventurer Companion')
-tinsert(UISpecialFrames, 'ACFrame')
+-- Main character viewer window
+local f, title = AC.CharacterViewer.Create()
 
 -- Settings window
 local settingsWindow = AC.SettingsWindow.Create(f)
@@ -57,86 +45,13 @@ settingsButton:SetScript("OnLeave", function ()
     GameTooltip:Hide()
 end)
 
-local dd = CreateFrame('Frame', 'ACCharacterDropdown', f, 'UIDropDownMenuTemplate')
-dd:SetPoint('TOP', 0, -35)
-UIDropDownMenu_SetWidth(dd, 300)
-local function enlargeDropdown()
-    local text = dd.Text or _G['ACCharacterDropdownText']
-    if text then
-        local font, _, flags = text:GetFont()
-        if font then text:SetFont(font,16,flags) end
-    end
-end
-enlargeDropdown()
--- Extend the existing arrow button's hit area over the dropdown field.
--- Keep its native click handler and artwork (including Ellesmere compatibility).
-local dropdownButton = dd.Button or _G['ACCharacterDropdownButton']
-if dropdownButton then
-    dropdownButton:SetHitRectInsets(-300, 0, -2, -2)
-end
+-- Character dropdown
+local dd, enlargeDropdown = AC.CharacterViewer.CreateDropdown(f)
 local status = f:CreateFontString(nil, 'OVERLAY', 'GameFontNormal')
 status:SetPoint('TOP', 0, -85)
 
--- Equipment slot definitions and icon rendering
-local slots = {
-    'HeadSlot', 'NeckSlot', 'ShoulderSlot', 'ShirtSlot', 'ChestSlot', 'WaistSlot', 'LegsSlot', 'FeetSlot', 'WristSlot',
-    'HandsSlot', 'Finger0Slot', 'Finger1Slot', 'Trinket0Slot', 'Trinket1Slot', 'BackSlot', 'MainHandSlot',
-    'SecondaryHandSlot', 'RangedSlot', 'TabardSlot'
-}
-local labels = {
-    'Head', 'Neck', 'Shoulders', 'Shirt', 'Chest', 'Waist', 'Legs', 'Feet', 'Wrists', 'Hands', 'Ring 1', 'Ring 2',
-    'Trinket 1', 'Trinket 2', 'Back', 'Main Hand', 'Off Hand', 'Ranged', 'Tabard'
-}
-local left = { 1, 2, 3, 15, 5, 4, 19, 9 }
-local right = { 10, 6, 7, 8, 11, 12, 13, 14 }
-local bottom = { 16, 17, 18 }
-local buttons = {}
-local selected
-local function make(id, x, y)
-    local b = CreateFrame('Button', nil, f)
-    b:SetSize(38, 38)
-    b:SetPoint('TOPLEFT', x, y)
-    local icon = b:CreateTexture(nil, 'ARTWORK')
-    icon:SetAllPoints()
-    b.icon = icon
-    local border = b:CreateTexture(nil, 'OVERLAY')
-    border:SetTexture('Interface\\Buttons\\UI-ActionButton-Border')
-    border:SetBlendMode('ADD')
-    border:SetPoint('CENTER')
-    border:SetSize(65, 65)
-    border:Hide()
-    b.border = border
-    b:SetScript(
-        'OnEnter',
-        function (self)
-            GameTooltip:SetOwner(self, 'ANCHOR_RIGHT')
-            if self.link then
-                GameTooltip:SetHyperlink(self.link)
-            else
-                GameTooltip:SetText(labels[id])
-            end
-            GameTooltip:Show()
-        end
-    )
-    b:SetScript('OnLeave', function () GameTooltip:Hide() end)
-    b:RegisterForClicks('LeftButtonUp')
-    b:SetScript(
-        'OnClick',
-        function (self)
-            if self.link and IsShiftKeyDown() and ChatEdit_InsertLink then ChatEdit_InsertLink(self.link) end
-        end
-    )
-    buttons[id] = b
-end
-for i, id in ipairs(left) do
-    make(id, 10, -105 - (i - 1) * 40)
-end
-for i, id in ipairs(right) do
-    make(id, 442, -105 - (i - 1) * 40)
-end
-for i, id in ipairs(bottom) do
-    make(id, 226 + (i - 2) * 125, -440)
-end
+-- Equipment slots
+local slots, buttons = AC.CharacterViewer.CreateEquipment(f)
 
 -- Syndicator data access and supplementary character metadata
 local function chars()
@@ -146,89 +61,9 @@ end
 local function metadata(key)
     return type(AC_DATA) == 'table' and type(AC_DATA[key]) == 'table' and AC_DATA[key] or nil
 end
-local function characterText(key)
-    if not key then return 'No characters' end
-    local c = chars()[key]
-    local d = c and c.details or {}
-    local m = metadata(key)
-    local name = tostring(key) .. (m and m.level and (' - Lv ' .. m.level) or '')
-    local color = RAID_CLASS_COLORS and RAID_CLASS_COLORS[d.className]
-    if color then
-        return string.format(
-            '|cff%02x%02x%02x%s|r', math.floor(color.r * 255 + 0.5), math.floor(color.g * 255 + 0.5),
-            math.floor(color.b * 255 + 0.5), name
-        )
-    end
-    return name
-end
 
 -- Character information panel
-local panel = CreateFrame('Frame', nil, f)
-panel:SetSize(300, 300)
-panel:SetPoint('CENTER', f, 'CENTER', 0, -5)
-local fields = {}
-local function field(x, y, w, align)
-    local t = panel:CreateFontString(nil, 'OVERLAY', 'GameFontHighlight')
-    t:SetPoint('TOPLEFT', x, y)
-    t:SetWidth(w)
-    t:SetJustifyH(align or 'LEFT')
-    fields[#fields + 1] = t
-    return t
-end
-local function sizeFields()
-    for _, t in ipairs(fields) do
-        local font, _, flags = t:GetFont()
-        if font then t:SetFont(font,14,flags) end
-    end
-end
-local heading = field(0, 0, 300, 'CENTER')
-local specLabel = field(0, -48, 300)
-specLabel:SetText('|cffffd100Specialisation|r')
-local specValue = field(0, -74, 300)
-local profLabel = field(0, -102, 300)
-profLabel:SetText('|cffffd100Professions|r')
-local rows = {}
-for i = 1, 6 do
-    rows[i] = { field(0, -102 - i * 27, 165), field(170, -102 - i * 27, 130) }
-end
-sizeFields()
-local function updateDetails(c)
-    sizeFields()
-    for _, t in ipairs(fields) do
-        t:Hide()
-    end
-    if not c then return end
-    local d = c.details or {}
-    local m = metadata(selected)
-    local class = tostring(d.className or ''):lower():gsub('^%l', string.upper)
-    heading:SetText(tostring(d.race or '') .. ' ' .. class)
-    local color = RAID_CLASS_COLORS and RAID_CLASS_COLORS[d.className]
-    heading:SetTextColor(color and color.r or 1, color and color.g or 1, color and color.b or 1)
-    heading:Show()
-    specLabel:Show()
-    specValue:Show()
-    if not m then
-        specValue:SetText('Log into this character to collect details.')
-        return
-    end
-    specValue:SetText(
-        (m.spec or 'Not available') .. (m.talents and (' (' .. table.concat(m.talents, ' / ') .. ')') or '')
-    )
-    profLabel:Show()
-    if not m.professions or #m.professions == 0 then
-        rows[1][1]:SetText(m.professions and 'None recorded' or 'Not available')
-        rows[1][1]:Show()
-        return
-    end
-    for i, p in ipairs(m.professions) do
-        if rows[i] then
-            rows[i][1]:SetText(p.name)
-            rows[i][2]:SetText(p.rank .. '/' .. p.maxRank)
-            rows[i][1]:Show()
-            rows[i][2]:Show()
-        end
-    end
-end
+local updateDetails, fields, sizeFields = AC.CharacterViewer.CreateDetails(f)
 
 -- Character identity matching
 local function currentKey()
@@ -266,109 +101,38 @@ local function collect()
     m.updated = time()
 end
 
--- Refresh selected character equipment and information
-local function refresh()
-    local c = chars()[selected]
-    local gear = c and c.equipped
-    updateDetails(c)
-    UIDropDownMenu_SetText(dd, characterText(selected))
-    enlargeDropdown()
-    status:SetText(not c and 'No character selected' or type(gear) ~= 'table' and 'No saved equipment snapshot' or '')
-    for id, b in pairs(buttons) do
-        local entry = type(gear) == 'table' and gear[id + 1]
-        local link = type(entry) == 'table'
-            and (entry.itemLink or entry.hyperlink
-                or entry.link or entry.itemID
-                or entry.itemId) or entry
-        if type(link)=='number' then link='item:'..link end
-        if type(link)~='string' or not link:find('item:',1,true) then link=nil end
-        b.link = link
-        b.border:Hide()
-        local empty
-        if GetInventorySlotInfo then
-            local ok, _, tex = pcall(GetInventorySlotInfo, slots[id])
-            if ok then empty=tex end
-        end
-        local texture = link and type(entry) == 'table'
-            and entry.iconTexture
-        b.icon:SetTexture(texture or empty or 'Interface\\Icons\\INV_Misc_QuestionMark')
-        b.icon:SetDesaturated(not link)
-        if link then
-            local q = type(entry) == 'table' and entry.quality
-            if q and q > 1 then
-                local colors = ITEM_QUALITY_COLORS
-                local color = colors and colors[q]
-                if color then
-                    b.border:SetVertexColor(color.r, color.g, color.b)
-                    b.border:Show()
-                end
-            end
-        end
-    end
-end
-
 -- Character selection and window lifecycle
-local function keys()
-    local t = {}
-    for k, v in pairs(chars()) do
-        if type(v)=='table' then t[#t+1]=k end
-    end
-    table.sort(
-        t,
-        function (a, b)
-            return tostring(a) < tostring(b)
-        end
+local refresh, getSelected =
+    AC.CharacterViewer.BindSelection(
+        f, dd, status, slots, buttons,
+        enlargeDropdown, updateDetails,
+        chars, metadata, currentKey, collect
     )
-    return t
-end
-UIDropDownMenu_Initialize(
-    dd,
-    function ()
-        for _, k in ipairs(keys()) do
-            local key = k
-            local info = UIDropDownMenu_CreateInfo()
-            info.text = characterText(key)
-            info.checked = selected == key
-            info.func = function ()
-                selected = key
-                refresh()
-            end
-            UIDropDownMenu_AddButton(info)
-        end
-    end
-)
-f:SetScript(
-    'OnShow',
-    function ()
-        collect()
-        selected = currentKey() or (chars()[selected] and selected) or keys()[1]
-        refresh()
-    end
-)
-f:RegisterEvent('GET_ITEM_INFO_RECEIVED')
-f:SetScript('OnEvent', function () if f:IsShown() then refresh() end end)
 
 -- Event-driven metadata collection
 local collector = CreateFrame('Frame')
-for _, event in ipairs(
-    {
-        'PLAYER_LOGIN', 'PLAYER_ENTERING_WORLD', 'PLAYER_LEVEL_UP', 'PLAYER_TALENT_UPDATE', 'TRAIT_CONFIG_UPDATED',
-        'CHARACTER_POINTS_CHANGED', 'ACTIVE_TALENT_GROUP_CHANGED', 'PLAYER_SPECIALIZATION_CHANGED',
-        'SKILL_LINES_CHANGED', 'TRADE_SKILL_LIST_UPDATE', 'PLAYER_LOGOUT'
-    }
-) do
+for _, event in ipairs({
+    'PLAYER_LOGIN',
+    'PLAYER_ENTERING_WORLD',
+    'PLAYER_LEVEL_UP',
+    'PLAYER_TALENT_UPDATE',
+    'TRAIT_CONFIG_UPDATED',
+    'CHARACTER_POINTS_CHANGED',
+    'ACTIVE_TALENT_GROUP_CHANGED',
+    'PLAYER_SPECIALIZATION_CHANGED',
+    'SKILL_LINES_CHANGED',
+    'TRADE_SKILL_LIST_UPDATE',
+    'PLAYER_LOGOUT'
+}) do
     pcall(collector.RegisterEvent, collector, event)
 end
 collector:SetScript('OnEvent', function (_, event)
     collect()
     if event == 'PLAYER_ENTERING_WORLD' and C_Timer and C_Timer.After then
-        C_Timer.After(
-            2,
-            function ()
-                collect()
-                if f:IsShown() then refresh() end
-            end
-        )
+        C_Timer.After(2, function ()
+            collect()
+            if f:IsShown() then refresh() end
+        end)
     end
     if event~='PLAYER_LOGOUT' and f:IsShown() then refresh() end
 end)
@@ -377,6 +141,7 @@ end)
 SLASH_ACDEBUG1 = '/acdebug'
 SlashCmdList.ACDEBUG = function ()
     collect()
+    local selected = getSelected()
     local key = currentKey()
     local m = key and metadata(key)
     local playerName, playerRealm = UnitName('player')
@@ -398,8 +163,7 @@ SlashCmdList.ACDEBUG = function ()
     print('AC talent APIs:', type(GetNumTalentTabs), type(GetTalentTabInfo), type(GetTalentInfo))
     print(
         'AC saved level:', tostring(m and m.level), 'spec:', tostring(m and m.spec), 'professions:',
-        tostring(m and m.professions
-                and #m.professions)
+        tostring(m and m.professions and #m.professions)
     )
 end
 
@@ -456,7 +220,7 @@ if EllesmereUI and EllesmereUI.RegisterSkin then
             S.Font(status)
             for _, t in ipairs(fields) do
                 S.Font(t)
-            ; end
+            end
             sizeFields()
         end
         if S.SquareIcon then

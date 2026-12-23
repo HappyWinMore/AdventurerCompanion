@@ -33,7 +33,7 @@ function AC.Characters.GetCurrentKey()
         for k, c in pairs(AC.Syndicator.GetCharacters()) do
             local d = type(c) == "table" and c.details
 
-            if d and d.character == candidate then
+            if type(d) == "table" and d.character == candidate then
                 count = count + 1
                 match = k
 

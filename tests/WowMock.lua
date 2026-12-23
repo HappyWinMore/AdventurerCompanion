@@ -1,0 +1,195 @@
+-- Adventurer Companion
+-- Copyright (c) 2026 HappyWinMore
+-- All rights reserved.
+-- Minimal, deliberately strict simulation of the APIs used by the addon.
+-- This is not a WoW client or a simulation of secure execution/taint.
+return function(options)
+    options = options or {}
+    local mock = { frames = {}, dropdown = {}, timers = {}, messages = {}, bindings = {},
+        savedBindings = 0, loggedIn = false, level = 20, name = "Example", realm = "Realm",
+        shift = false, control = false, alt = false, combat = false }
+    local env = setmetatable({}, { __index = _G })
+    env._G = env
+    mock.env = env
+    local methods = {}
+    local function object(kind, name, parent)
+        local o = setmetatable({ kind = kind, name = name, parent = parent,
+            shown = true, scripts = {}, hooks = {}, events = {}, children = {},
+            font = "mock-font", fontSize = 12 }, { __index = methods })
+        if name then env[name] = o end
+        if parent then table.insert(parent.children, o) end
+        return o
+    end
+    function methods:SetScript(event, callback) self.scripts[event] = callback end
+    function methods:HookScript(event, callback)
+        self.hooks[event] = self.hooks[event] or {}
+        table.insert(self.hooks[event], callback)
+    end
+    function methods:Fire(event, ...)
+        if self.scripts[event] then self.scripts[event](self, ...) end
+        for _, hook in ipairs(self.hooks[event] or {}) do hook(self, ...) end
+    end
+    function methods:RegisterEvent(event) self.events[event] = true end
+    function methods:UnregisterEvent(event) self.events[event] = nil end
+    function methods:UnregisterAllEvents() self.events = {} end
+    function methods:IsShown() return self.shown end
+    function methods:Show()
+        if not self.shown then self.shown = true; self:Fire("OnShow") end
+    end
+    function methods:Hide()
+        if self.shown then self.shown = false; self:Fire("OnHide") end
+    end
+    function methods:CreateFontString(name) return object("FontString", name, self) end
+    function methods:CreateTexture(name) return object("Texture", name, self) end
+    function methods:SetText(value) self.text = value end
+    function methods:GetText() return self.text end
+    function methods:SetFont(font, size, flags) self.font, self.fontSize, self.flags = font, size, flags end
+    function methods:GetFont() return self.font, self.fontSize, self.flags end
+    function methods:SetChecked(value) self.checked = value end
+    function methods:GetChecked() return self.checked end
+    function methods:EnableKeyboard(value) self.keyboard = value end
+    function methods:SetPropagateKeyboardInput(value) self.propagate = value end
+    function methods:SetTexture(value) self.texture = value end
+    function methods:SetDesaturated(value) self.desaturated = value end
+    function methods:SetVertexColor(...) self.color = {...} end
+    function methods:SetTextColor(...) self.color = {...} end
+    function methods:SetHitRectInsets(...) self.hitInsets = {...} end
+    function methods:SetSize(w, h) self.width, self.height = w, h end
+    function methods:SetWidth(w) self.width = w end
+    function methods:SetPoint(...) self.point = {...} end
+    function methods:SetMovable(value) self.movable = value end
+    function methods:StartMoving() self.moving = true end
+    function methods:StopMovingOrSizing() self.moving = false end
+    -- Visual calls that are not under test; unknown methods still fail.
+    for _, method in ipairs({ "EnableMouse", "RegisterForDrag", "SetClampedToScreen",
+        "SetAllPoints", "SetBlendMode", "RegisterForClicks", "SetJustifyH",
+        "SetNormalTexture", "SetHighlightTexture" }) do
+        methods[method] = function() end
+    end
+    env.UIParent = object("Frame", "UIParent")
+    env.CreateFrame = function(kind, name, parent, template)
+        local f = object(kind, name, parent)
+        table.insert(mock.frames, f)
+        if template == "BasicFrameTemplateWithInset" then
+            f.CloseButton = object("Button", nil, f)
+            f.CloseButton:SetScript("OnClick", function() f:Hide() end)
+            f.Inset = object("Frame", nil, f)
+        elseif template == "UIDropDownMenuTemplate" then
+            f.Text = object("FontString", name .. "Text", f)
+            f.Button = object("Button", name .. "Button", f)
+        elseif template == "UICheckButtonTemplate" then
+            f.Text = object("FontString", name .. "Text", f)
+        end
+        return f
+    end
+    env.UISpecialFrames = {}
+    env.tinsert = table.insert
+    env.UIDropDownMenu_SetWidth = function(dd, width) dd.width = width end
+    env.UIDropDownMenu_SetText = function(dd, text) dd.Text:SetText(text) end
+    env.UIDropDownMenu_Initialize = function(dd, fn) dd.initialize = fn end
+    env.UIDropDownMenu_CreateInfo = function() return {} end
+    env.UIDropDownMenu_AddButton = function(info) table.insert(mock.dropdown, info) end
+    env.GameTooltip = object("Tooltip", "GameTooltip")
+    env.GameTooltip:Hide()
+    function env.GameTooltip:SetOwner(owner) self.owner = owner end
+    function env.GameTooltip:SetHyperlink(link) self.link = link end
+    env.GetInventorySlotInfo = function(slot) return 1, "empty:" .. slot end
+    env.ITEM_QUALITY_COLORS = { [2] = { r = 0, g = 1, b = 0 } }
+    env.RAID_CLASS_COLORS = { ROGUE = { r = 1, g = 1, b = 0 }, MAGE = { r = 0, g = 1, b = 1 } }
+    env.SlashCmdList = {}
+    env.UnitName = function() return mock.name, mock.unitRealm end
+    env.GetRealmName = function() return mock.realm end
+    env.GetNormalizedRealmName = function() return mock.realm end
+    env.UnitLevel = function() return mock.level end
+    env.UnitClass = function() return "Rogue", "ROGUE" end
+    env.GetNumTalentTabs = function() return 3 end
+    env.GetTalentTabInfo = function(i)
+        return ({ "Assassination", "Combat", "Subtlety" })[i], nil, ({ 0, 5, 1 })[i]
+    end
+    env.GetProfessions = function() return 1 end
+    env.GetProfessionInfo = function() return "Cooking", nil, 50, 75 end
+    env.time = function() return 123456 end
+    env.IsLoggedIn = function() return mock.loggedIn end
+    env.C_Timer = { After = function(delay, fn) table.insert(mock.timers, { delay, fn }) end }
+    env.print = function(...) table.insert(mock.messages, {...}) end
+    env.IsShiftKeyDown = function() return mock.shift end
+    env.IsControlKeyDown = function() return mock.control end
+    env.IsAltKeyDown = function() return mock.alt end
+    env.InCombatLockdown = function() return mock.combat end
+    env.ChatEdit_InsertLink = function(link) mock.chatLink = link end
+    env.GetBindingKey = function(action)
+        local keys = {}
+        for key, value in pairs(mock.bindings) do
+            if value == action then table.insert(keys, key) end
+        end
+        table.sort(keys)
+        return unpack(keys)
+    end
+    env.GetBindingAction = function(key) return mock.bindings[key] or "" end
+    env.SetBinding = function(key, action)
+        if mock.rejectBinding then return false end
+        mock.bindings[key] = action
+        return true
+    end
+    env.GetCurrentBindingSet = function() return 1 end
+    env.SaveBindings = function() mock.savedBindings = mock.savedBindings + 1 end
+    local ldb = { objects = {}, registrations = 0 }
+    function ldb:NewDataObject(name, data)
+        self.registrations = self.registrations + 1
+        self.objects[name] = data
+        return data
+    end
+    function ldb:GetDataObjectByName(name) return self.objects[name] end
+    local icon = { registrations = 0 }
+    function icon:IsRegistered(name) return self.name == name end
+    function icon:Register(name, broker, settings)
+        self.name, self.broker, self.settings = name, broker, settings
+        self.hidden = settings.hide
+        self.registrations = self.registrations + 1
+    end
+    function icon:Hide() self.hidden = true end
+    function icon:Show() self.hidden = false end
+    mock.ldb, mock.icon = ldb, icon
+    mock.libraries = { ["LibDataBroker-1.1"] = ldb, ["LibDBIcon-1.0"] = icon }
+    if not options.noLibraries then
+        env.LibStub = { GetLibrary = function(_, name) return mock.libraries[name] end }
+    end
+    if options.skin then
+        env.EllesmereUI = { RegisterSkin = function(name, fn) mock.skinName, mock.skin = name, fn end }
+    end
+    function mock:Event(event, ...)
+        if event == "PLAYER_LOGIN" then self.loggedIn = true end
+        for _, f in ipairs(self.frames) do
+            if f.events[event] then f:Fire("OnEvent", event, ...) end
+        end
+    end
+    function mock:Dropdown()
+        self.dropdown = {}
+        env.ACCharacterDropdown.initialize()
+        return self.dropdown
+    end
+    function mock:FindText(parent, value)
+        for _, child in ipairs(parent.children) do
+            if child.text == value then return child end
+            local result = self:FindText(child, value)
+            if result then return result end
+        end
+    end
+    function mock:Load()
+        local AC = {}
+        -- Use the actual TOC ordering, excluding third-party code (mocked above).
+        for line in io.lines("AdventurerCompanion.toc") do
+            local path = line:gsub("\r$", ""):gsub("\\", "/")
+            if path:match("%.lua$") and not path:match("^libs/") then
+                local chunk = assert(loadfile(path))
+                setfenv(chunk, env)
+                chunk("AdventurerCompanion", AC)
+            end
+        end
+        self.AC = AC
+        self:Event("ADDON_LOADED", "AdventurerCompanion")
+        self:Event("PLAYER_LOGIN")
+        return AC
+    end
+    return mock
+end

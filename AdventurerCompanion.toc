@@ -15,4 +15,5 @@ Data\Characters.lua
 Data\Talents.lua
 Data\Professions.lua
 UI\SettingsWindow.lua
+UI\CharacterViewer.lua
 AdventurerCompanion.lua

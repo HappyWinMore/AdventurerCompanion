@@ -33,53 +33,19 @@ jobs:
           echo "VERSION=$VERSION" >> "$GITHUB_ENV"
           echo "Version validated: $VERSION"
 
-      - name: Validate Lua syntax
+      - name: Install Lua 5.1
         run: |
           sudo apt-get update
           sudo apt-get install -y lua5.1
-          luac5.1 -p AdventurerCompanion.lua
 
-      - name: Package addon
+      - name: Validate Lua syntax and run offline tests
         run: |
-          mkdir -p build/AdventurerCompanion/assets
-          mkdir -p build/AdventurerCompanion/libs
-          mkdir -p dist
+          find . -type f -name '*.lua' -print0 | xargs -0 -r -n 1 luac5.1 -p
+          lua5.1 tests/RunTests.lua
+          python3 tests/PackageTest.py
 
-          cp AdventurerCompanion.lua build/AdventurerCompanion/
-          cp AdventurerCompanion.toc build/AdventurerCompanion/
-          cp Bindings.xml build/AdventurerCompanion/
-          cp LICENSE.txt build/AdventurerCompanion/
-          cp LICENSE-WoWSims.txt build/AdventurerCompanion/
-          cp THIRD-PARTY-LICENSES.md build/AdventurerCompanion/
-
-          cp assets/minimap-icon.tga build/AdventurerCompanion/assets/
-          cp -r libs/LibDBIcon-1.0 build/AdventurerCompanion/libs/
-
-          cd build
-          zip -r "../dist/AdventurerCompanion-${VERSION}-forever.zip" AdventurerCompanion
-
-      - name: Verify package contents
-        run: |
-          set -e
-
-          ZIP="dist/AdventurerCompanion-${VERSION}-forever.zip"
-
-          unzip -t "$ZIP"
-          unzip -l "$ZIP"
-
-          for FILE in \
-            AdventurerCompanion.lua \
-            AdventurerCompanion.toc \
-            Bindings.xml \
-            assets/minimap-icon.tga \
-            libs/LibDBIcon-1.0/embeds.xml \
-            libs/LibDBIcon-1.0/LibStub/LibStub.lua \
-            libs/LibDBIcon-1.0/CallbackHandler-1.0/CallbackHandler-1.0.lua \
-            libs/LibDBIcon-1.0/LibDataBroker-1.1/LibDataBroker-1.1.lua \
-            libs/LibDBIcon-1.0/LibDBIcon-1.0/LibDBIcon-1.0.lua
-          do
-            unzip -p "$ZIP" "AdventurerCompanion/$FILE" > /dev/null
-          done
+      - name: Package and verify addon
+        run: python3 tools/Package-Addon.py --version "$VERSION"
 
       - name: Publish GitHub release
         env:

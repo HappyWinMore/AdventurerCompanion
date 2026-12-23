@@ -13,5 +13,6 @@ AC.Syndicator = {}
 -- Access Syndicator's existing character database.
 function AC.Syndicator.GetCharacters()
     return type(SYNDICATOR_DATA) == "table"
+        and type(SYNDICATOR_DATA.Characters) == "table"
         and SYNDICATOR_DATA.Characters or {}
 end
