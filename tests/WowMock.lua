@@ -175,7 +175,7 @@ return function(options)
             if result then return result end
         end
     end
-    function mock:Load()
+    function mock:Load(deferEvents)
         local AC = {}
         -- Use the actual TOC ordering, excluding third-party code (mocked above).
         for line in io.lines("AdventurerCompanion.toc") do
@@ -187,8 +187,10 @@ return function(options)
             end
         end
         self.AC = AC
-        self:Event("ADDON_LOADED", "AdventurerCompanion")
-        self:Event("PLAYER_LOGIN")
+        if not deferEvents then
+            self:Event("ADDON_LOADED", "AdventurerCompanion")
+            self:Event("PLAYER_LOGIN")
+        end
         return AC
     end
     return mock

@@ -28,7 +28,9 @@ class PackageTests(unittest.TestCase):
             for path in (
                 "Core/Settings.lua", "Data/Syndicator.lua", "Data/Characters.lua",
                 "Data/Talents.lua", "Data/Professions.lua", "UI/SettingsWindow.lua",
-                "UI/CharacterViewer.lua", "AdventurerCompanion.lua",
+                "UI/CharacterViewer.lua", "UI/Windows.lua", "AdventurerCompanion.lua",
+                "Data/Metadata.lua", "Core/Collection.lua", "Core/Commands.lua",
+                "Integrations/DataBroker.lua", "Integrations/Ellesmere.lua",
                 "AdventurerCompanion.toc", "Bindings.xml", "assets/minimap-icon.tga",
                 "libs/LibDBIcon-1.0/LibStub/LibStub.lua",
                 "libs/LibDBIcon-1.0/CallbackHandler-1.0/CallbackHandler-1.0.lua",
@@ -60,6 +62,12 @@ class PackageTests(unittest.TestCase):
     def test_missing_module_fails(self):
         root = self.copy_runtime()
         (root / "Data" / "Characters.lua").unlink()
+        with self.assertRaises(FileNotFoundError):
+            build(root, self.out)
+
+    def test_missing_integration_module_fails(self):
+        root = self.copy_runtime()
+        (root / "Integrations" / "DataBroker.lua").unlink()
         with self.assertRaises(FileNotFoundError):
             build(root, self.out)
 

@@ -2,12 +2,16 @@
 
 Copyright © 2026 HappyWinMore. All rights reserved.
 
-## Batch 1: offline testing infrastructure
+## Development checkpoint: Batch 2 completed
 
 This is a development checkpoint based on v0.5.0, not a new public release.
-No version number, SavedVariables names, artwork, library code, UI layout or
-normal game behaviour has been changed. There are no new gameplay features
-in this batch.
+Batch 1 introduced the offline testing infrastructure and fixed release
+packaging. Batch 2 separates the remaining core responsibilities and optional
+integrations. No version number, SavedVariables names, artwork, bundled library
+code or UI layout has been changed. There are no new gameplay features.
+
+See ARCHITECTURE.md for the module map and the internal selected-character
+controller that future attached panels can use.
 
 ### Local checks (Windows / PowerShell)
 
@@ -21,8 +25,8 @@ git status --short
 ```
 
 Check that the compiler and interpreter report Lua 5.1. A nonzero exit code
-indicates a failure; do not ignore it. Expected baseline: 22 Lua files compile
-and 84 Lua tests pass.
+indicates a failure; do not ignore it. Expected Batch 2 baseline: 30 Lua files compile
+and 113 Lua tests pass.
 
 Optional local packaging checks require Python 3.9 or later (standard library
 only; use `python` or `py -3`, depending on your Windows installation):
@@ -32,9 +36,9 @@ python .\tests\PackageTest.py
 python .\tools\Package-Addon.py
 ```
 
-The five Python tests verify archive contents, tag/TOC version mismatches,
-missing modules, missing nested XML dependencies and inclusion of future TOC
-modules. The second command writes a local, verified ZIP under the ignored
+The six Python tests verify archive contents, tag/TOC version mismatches,
+missing data and integration modules, missing nested XML dependencies and
+inclusion of future TOC modules. The second command writes a local, verified ZIP under the ignored
 `dist/` directory. It does not upload or publish anything.
 
 ### What the Lua tests cover
@@ -55,11 +59,18 @@ modules. The second command writes a local, verified ZIP under the ignored
   navigation, minimap state, DataBroker registration and optional Ellesmere
   callback, keybinding capture/conflict/combat/cancel/clear and drag handlers.
 - Regression checks for invalid character details and item quality.
+- Batch 2: isolated metadata collection, preservation of existing SavedVariables
+  record identity, invalid player levels, incomplete reads, event registration,
+  missing timer/event APIs and collection without UI refresh at logout.
+- Controller selection notifications, unsubscribe behaviour, vanished
+  characters, current/selected-alt separation, native slash and binding names,
+  settings initialization timing, independent late LDB/LibDBIcon availability,
+  tooltip/click semantics and idempotent optional skin registration.
 
 The simulator is deliberately limited to the calls used by Adventurer
 Companion. Unknown frame methods are not silently accepted.
 
-### Corrections demonstrated by failing regression tests
+### Batch 1 corrections demonstrated by failing regression tests
 
 1. Syndicator's invalid Characters container now returns an empty table.
    A valid character table is still returned by reference, without copying.
@@ -69,6 +80,14 @@ Companion. Unknown frame methods are not silently accepted.
    a nonnumeric item quality with a number.
 
 The duplicate unreachable os.exit call in the test runner was also removed.
+
+### Batch 2 defensive behaviour
+
+A selected character whose Syndicator record disappears is cleared on refresh,
+so a future transaction panel cannot retain an invalid recipient. The
+metadata collector ignores invalid levels and invalid collector results.
+Minimap registration waits for the actual settings table, and the settings
+window no longer needs to use the third-party LibDBIcon API directly.
 
 ### Continuous integration
 
@@ -103,8 +122,8 @@ Do not treat the simulated tests as a substitute for that final game check.
 
 ### Next development batch
 
-Continue the modular architecture and integrations once this patch is reviewed.
-Character Exchange, protected quest hand-ins, shared notes, gear and
+Continue with Batch 3 (Character Exchange, protected quest hand-ins and
+shared notes) once this patch is reviewed. Gear and
 craftable-upgrade discovery, manual mail preparation, and skills/trainer
 navigation remain separate future work. Sending mail always requires the
 player's final Send action.

@@ -8,6 +8,16 @@
 
 local addonName, AC = ...
 
+AC.Settings = {}
+
+-- Return LibDBIcon's original minimap settings table, never a copy.
+-- SavedVariables may not be available yet during addon file loading.
+function AC.Settings.GetMinimap()
+    return type(AC_SETTINGS) == "table"
+        and type(AC_SETTINGS.minimap) == "table"
+        and AC_SETTINGS.minimap or nil
+end
+
 -- Persistent addon settings
 local function initialiseSettings()
     if type(AC_SETTINGS) ~= "table" then

@@ -44,21 +44,11 @@ function AC.SettingsWindow.Create(f)
     minimapCheckbox.Text:SetText("Show minimap button")
 
     minimapCheckbox:SetScript("OnClick", function (self)
-        AC_SETTINGS.minimap.hide = not self:GetChecked()
-
-        local dbIcon = LibStub and LibStub:GetLibrary("LibDBIcon-1.0", true)
-
-        if dbIcon and dbIcon:IsRegistered("Adventurer Companion") then
-            if AC_SETTINGS.minimap.hide then
-                dbIcon:Hide("Adventurer Companion")
-            else
-                dbIcon:Show("Adventurer Companion")
-            end
-        end
+        AC.DataBroker.SetMinimapVisible(self:GetChecked())
     end)
 
     settings:SetScript("OnShow", function ()
-        minimapCheckbox:SetChecked(not AC_SETTINGS.minimap.hide)
+        minimapCheckbox:SetChecked(AC.DataBroker.IsMinimapVisible())
     end)
 
     -- Keybindings heading

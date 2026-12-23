@@ -230,15 +230,15 @@ end
 function AC.CharacterViewer.BindSelection(
     f, dd, status, slots, buttons,
     enlargeDropdown, updateDetails,
-    chars, metadata, currentKey, collect
+    chars, metadata, currentKey, collect, onSelectionChanged
 )
-    local selected
+    local selected, lastNotified
 
     local function characterText(key)
         if not key then return 'No characters' end
 
         local c = chars()[key]
-        local d = c and type(c.details) == "table" and c.details or {}
+        local d = type(c) == "table" and type(c.details) == "table" and c.details or {}
         local m = metadata(key)
 
         local name = tostring(key)
@@ -262,6 +262,11 @@ function AC.CharacterViewer.BindSelection(
 
     local function refresh()
         local c = chars()[selected]
+        -- The Syndicator record can disappear or change while logged in.
+        -- Never keep a stale selection for an attached transaction panel.
+        if type(c) ~= "table" then
+            selected, c = nil, nil
+        end
         local gear = c and c.equipped
 
         updateDetails(c, metadata(selected))
@@ -278,6 +283,11 @@ function AC.CharacterViewer.BindSelection(
         AC.CharacterViewer.RefreshEquipment(
             gear, slots, buttons
         )
+        if selected ~= lastNotified then
+            local previous = lastNotified
+            lastNotified = selected
+            if onSelectionChanged then onSelectionChanged(selected, previous) end
+        end
     end
 
     local function keys()
@@ -317,7 +327,7 @@ function AC.CharacterViewer.BindSelection(
         collect()
 
         selected = currentKey()
-            or (chars()[selected] and selected)
+            or (type(chars()[selected]) == "table" and selected)
             or keys()[1]
 
         refresh()

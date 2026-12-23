@@ -44,6 +44,8 @@ dofile("tests/SyndicatorTest.lua")(T)
 dofile("tests/CharactersTest.lua")(T)
 dofile("tests/TalentsTest.lua")(T)
 dofile("tests/ProfessionsTest.lua")(T)
+dofile("tests/MetadataTest.lua")(T)
+dofile("tests/CollectionTest.lua")(T)
 dofile("tests/IntegrationTest.lua")(T)
 
 os.exit(T.summary() and 0 or 1)
