@@ -31,6 +31,8 @@ class PackageTests(unittest.TestCase):
                 "UI/CharacterViewer.lua", "UI/Windows.lua", "AdventurerCompanion.lua",
                 "Data/Metadata.lua", "Core/Collection.lua", "Core/Commands.lua",
                 "Integrations/DataBroker.lua", "Integrations/Ellesmere.lua",
+                "Data/Items.lua", "Data/Inventory.lua", "Data/ExchangeStore.lua",
+                "Data/Exchange.lua", "UI/ExchangePanel.lua", "Integrations/ProtectedTooltips.lua",
                 "AdventurerCompanion.toc", "Bindings.xml", "assets/minimap-icon.tga",
                 "libs/LibDBIcon-1.0/LibStub/LibStub.lua",
                 "libs/LibDBIcon-1.0/CallbackHandler-1.0/CallbackHandler-1.0.lua",
@@ -42,7 +44,7 @@ class PackageTests(unittest.TestCase):
             for path in names:
                 self.assertNotIn(path.split("/")[1], (
                     "tests", "tools", ".git", ".github", ".idea", ".emmyrc.json",
-                    "screenshots", "AC_DATA.lua", "AC_SETTINGS.lua",
+                    "screenshots", "AC_DATA.lua", "AC_SETTINGS.lua", "AC_EXCHANGE.lua",
                 ))
             self.assertIsNone(z.testzip())
 
@@ -68,6 +70,12 @@ class PackageTests(unittest.TestCase):
     def test_missing_integration_module_fails(self):
         root = self.copy_runtime()
         (root / "Integrations" / "DataBroker.lua").unlink()
+        with self.assertRaises(FileNotFoundError):
+            build(root, self.out)
+
+    def test_missing_exchange_module_fails(self):
+        root = self.copy_runtime()
+        (root / "Data" / "Exchange.lua").unlink()
         with self.assertRaises(FileNotFoundError):
             build(root, self.out)
 

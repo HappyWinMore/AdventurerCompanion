@@ -2,16 +2,18 @@
 
 Copyright © 2026 HappyWinMore. All rights reserved.
 
-## Development checkpoint: Batch 2 completed
+## Development checkpoint: Batch 3 implemented
 
 This is a development checkpoint based on v0.5.0, not a new public release.
 Batch 1 introduced the offline testing infrastructure and fixed release
-packaging. Batch 2 separates the remaining core responsibilities and optional
-integrations. No version number, SavedVariables names, artwork, bundled library
-code or UI layout has been changed. There are no new gameplay features.
+packaging. Batch 2 separated the remaining core responsibilities. Batch 3
+implements the collapsible Character Exchange drawer, account-wide ledger,
+protected quest items, shared notes and DataBroker summary. AC_EXCHANGE is
+a new SavedVariables table; the existing AC_DATA and AC_SETTINGS layouts,
+version, artwork and bundled library code remain unchanged.
 
-See ARCHITECTURE.md for the module map and the internal selected-character
-controller that future attached panels can use.
+See ARCHITECTURE.md for module boundaries and EXCHANGE.md for usage and
+specific live-client acceptance tests.
 
 ### Local checks (Windows / PowerShell)
 
@@ -25,8 +27,8 @@ git status --short
 ```
 
 Check that the compiler and interpreter report Lua 5.1. A nonzero exit code
-indicates a failure; do not ignore it. Expected Batch 2 baseline: 30 Lua files compile
-and 113 Lua tests pass.
+indicates a failure; do not ignore it. Expected Batch 3 baseline: 38 Lua files compile
+and 161 Lua tests pass.
 
 Optional local packaging checks require Python 3.9 or later (standard library
 only; use `python` or `py -3`, depending on your Windows installation):
@@ -36,8 +38,8 @@ python .\tests\PackageTest.py
 python .\tools\Package-Addon.py
 ```
 
-The six Python tests verify archive contents, tag/TOC version mismatches,
-missing data and integration modules, missing nested XML dependencies and
+The seven Python tests verify archive contents, tag/TOC version mismatches,
+missing data/integration/Exchange modules, missing nested XML dependencies and
 inclusion of future TOC modules. The second command writes a local, verified ZIP under the ignored
 `dist/` directory. It does not upload or publish anything.
 
@@ -66,6 +68,13 @@ inclusion of future TOC modules. The second command writes a local, verified ZIP
   characters, current/selected-alt separation, native slash and binding names,
   settings initialization timing, independent late LDB/LibDBIcon availability,
   tooltip/click semantics and idempotent optional skin registration.
+- Batch 3: account-wide schema initialization and reload, corrupted/unknown
+  schema preservation, identity/quantity checks, live and saved stock,
+  duplicate requests, cross-sender/recipient reservations, exact variants and
+  generic allocation, partial manual reconciliation, fail-closed protection,
+  shared notes, drawer geometry, grid expansion, input/drag paths, explicit
+  confirmations, current-versus-selected alt routing and modern/legacy
+  protected-item tooltip callbacks. Broker summaries use the existing launcher.
 
 The simulator is deliberately limited to the calls used by Adventurer
 Companion. Unknown frame methods are not silently accepted.
@@ -122,8 +131,8 @@ Do not treat the simulated tests as a substitute for that final game check.
 
 ### Next development batch
 
-Continue with Batch 3 (Character Exchange, protected quest hand-ins and
-shared notes) once this patch is reviewed. Gear and
-craftable-upgrade discovery, manual mail preparation, and skills/trainer
-navigation remain separate future work. Sending mail always requires the
-player's final Send action.
+Continue with Batch 4 (gear and craftable-upgrade discovery) once this patch
+is reviewed. Manual mail preparation and skills/trainer navigation remain
+separate future work. Sending mail always requires the player's final Send
+action. In-game verification of all Batch 3 UI and client APIs is still
+mandatory; see EXCHANGE.md.

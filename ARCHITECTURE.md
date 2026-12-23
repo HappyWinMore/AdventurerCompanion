@@ -2,7 +2,7 @@
 
 Copyright © 2026 HappyWinMore. All rights reserved.
 
-## Batch 2: modular architecture and integrations
+## Modular architecture and integrations
 
 The existing v0.5.0 viewer remains the foundation. The main Lua file is now a
 small composition root: it creates the windows, starts collection and
@@ -23,11 +23,17 @@ load order. All modules share the private addon namespace using
 | Data/Talents.lua | Read talent distribution and specialization through existing client API paths. |
 | Data/Professions.lua | Read skill snapshots for the logged-in character. |
 | Data/Metadata.lua | Read and update supplementary character records in existing AC_DATA. |
+| Data/Items.lua | Normalize item IDs and links, validate quantities, and capture an explicit item cursor. |
+| Data/Inventory.lua | Read live carried containers and Syndicator saved bag/bank counts without persistent duplication. |
+| Data/ExchangeStore.lua | Initialize and validate the independent account-wide Exchange ledger. |
+| Data/Exchange.lua | Requests, queue reservations, explicit reconciliation, protection and notes. |
 | UI/CharacterViewer.lua | Create the viewer controls, render equipment/details, manage the selected key and notify the controller of changes. |
 | UI/SettingsWindow.lua | Create the settings UI and manage keybinding capture. |
 | UI/Windows.lua | Compose the viewer and settings windows; expose the internal window controller. |
+| UI/ExchangePanel.lua | Collapsible side drawer, item grid, quantity controls, notes and selection-aware rendering. |
 | Integrations/DataBroker.lua | Standard LibDataBroker launcher and LibDBIcon registration/visibility. |
 | Integrations/Ellesmere.lua | Optional skin registration using existing native controls. |
+| Integrations/ProtectedTooltips.lua | Non-destructive modern/legacy item tooltip warning. |
 
 ### Data ownership and persistence
 
@@ -40,9 +46,12 @@ load order. All modules share the private addon namespace using
 - **AC_SETTINGS** retains its original layout, including the minimap table
   passed directly to LibDBIcon. The table is initialized after the addon's
   own ADDON_LOADED event. Do not replace it while LibDBIcon is using it.
-- No new persistent schema or migration is introduced in Batch 2. Design
-  account-wide exchange data separately in Batch 3; do not put it inside
-  Syndicator's database or silently repurpose character metadata.
+- **AC_EXCHANGE** is introduced in Batch 3. It stores only schema version,
+  next record ID, requests, outgoing queues, protection records and notes.
+  It is initialized on our ADDON_LOADED event and strictly validated before
+  use. Existing data in AC_DATA and AC_SETTINGS remains unchanged. No
+  inventory, bank locations or transient availability counts are persisted.
+  Unknown or damaged versions are preserved in place and block mutations.
 
 The Data module getters return existing records by reference. Callers should
 treat the returned Syndicator and metadata records as read-only. Only the
@@ -114,11 +123,38 @@ of LDB and LibDBIcon is handled independently.
 See TESTING.md for local test commands and the mandatory live-client regression
 check. Do not release a development snapshot solely because offline tests pass.
 
+### Exchange service boundaries (Batch 3)
+
+The bootstrap now attaches `AC.App.Exchange` and starts protected tooltip
+registration. It provides `Toggle()`, `Refresh()` and the panel frame. The
+viewer selection subscription remains the only link between the main
+dropdown and the drawer. The Exchange service is responsible for mutations;
+the UI cannot write directly to the saved ledger.
+
+- `AC.Exchange.AddRequest(item, quantity)` targets the current character.
+- `AC.Exchange.AddOutgoing(recipientKey, item, quantity)` targets an explicit
+  known different character; it validates current unbound, unreserved bags
+  and exact variant stock where available. Never treat a queued record as
+  proof of mail eligibility.
+- `AC.Exchange.QueueRequest(requestID, quantity)` reserves outstanding demand.
+- `AC.Exchange.Reserved(senderKey, itemID)` returns planned quantity across
+  all recipients for the sender.
+- `AC.Exchange.IsProtected(itemID)` is the conservative protection guard.
+  It fails closed if exchange state is not ready or the item identity is invalid.
+- `AC.Exchange.List(kind, recipientKey, senderKey)` returns sorted record
+  references for read-only display. Kinds: requests, outgoing, protected, notes.
+- `AC.Exchange.RecordReceived` and `RecordTransfer` are explicit manual
+  reconciliation operations, not automatic game-event completion handlers.
+- `AC.Inventory.CurrentStock(itemID)` and `Availability(itemID)` return
+  transient values, never a duplicate SavedVariables inventory.
+
+See EXCHANGE.md for behavior, conservative decisions, API reference links and
+live-client acceptance tests.
+
 ### Next planned work
 
-Batch 3 will build the Character Exchange panel, self requests, outgoing queues,
-notes and protected quest hand-in tracking on these extension points. Upgrade
-discovery, craftable equipment suggestions, manual-send mail preparation and
-training/TomTom navigation remain separate subsequent batches. Nothing in
-Batch 2 attempts to send mail, modify bags or interact with the game world
-automatically.
+Batch 4: conservative bag equipment and craftable recipe upgrade discovery,
+integrating with the same queue and protection services. Batch 5: mailbox
+preparation and confirmed reconciliation, retaining manual final Send.
+Batch 6: training and optional TomTom. Batch 7: live regression and release.
+Nothing in Batch 3 invokes mail, equip, craft, delete or sell APIs.

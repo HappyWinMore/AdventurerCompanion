@@ -44,6 +44,12 @@ function AC.Commands.Register(app)
         print("AC saved level:", tostring(record and record.level),
             "spec:", tostring(record and record.spec),
             "professions:", tostring(professionCount(record)))
+        local exchangeData, exchangeProblem = AC.ExchangeStore.Get()
+        print("AC exchange:", exchangeData and "ready" or exchangeProblem)
+        local summary = AC.Exchange.Summary()
+        print("AC exchange records:", "requests", summary.requests, "outgoing", summary.outgoing,
+            "notes", summary.notes, "protected", summary.protected)
+        print("AC current bag API:", AC.Inventory.ScanCurrentBags() and "readable" or "unavailable")
     end
 
     -- Preserve native binding action and slash command identifiers.
@@ -55,6 +61,10 @@ function AC.Commands.Register(app)
         msg = (msg or ""):lower():match("^%s*(.-)%s*$")
         if msg == "settings" then
             app.ToggleSettings()
+            return
+        end
+        if msg == "exchange" then
+            app.Exchange.Toggle()
             return
         end
         app.ToggleViewer()

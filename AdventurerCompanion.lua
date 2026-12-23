@@ -11,6 +11,8 @@ local addonName, AC = ...
 -- Composition root: all modules are loaded in dependency order by the TOC.
 -- Keep game logic, UI construction and optional integrations in their modules.
 AC.App = AC.Windows.Create()
+AC.App.Exchange = AC.ExchangePanel.Attach(AC.App)
+AC.ProtectedTooltips.Start()
 AC.Collection.Start(AC.App.RefreshVisible)
 AC.Commands.Register(AC.App)
 AC.Ellesmere.Register(AC.App)

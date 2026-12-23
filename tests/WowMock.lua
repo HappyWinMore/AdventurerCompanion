@@ -41,7 +41,10 @@ return function(options)
     end
     function methods:CreateFontString(name) return object("FontString", name, self) end
     function methods:CreateTexture(name) return object("Texture", name, self) end
-    function methods:SetText(value) self.text = value end
+    function methods:SetText(value)
+        self.text = value
+        if self.kind == "EditBox" then self:Fire("OnTextChanged") end
+    end
     function methods:GetText() return self.text end
     function methods:SetFont(font, size, flags) self.font, self.fontSize, self.flags = font, size, flags end
     function methods:GetFont() return self.font, self.fontSize, self.flags end
@@ -57,6 +60,25 @@ return function(options)
     function methods:SetSize(w, h) self.width, self.height = w, h end
     function methods:SetWidth(w) self.width = w end
     function methods:SetPoint(...) self.point = {...} end
+    function methods:ClearAllPoints() self.point = nil end
+    function methods:GetLeft() return self.left or 550 end
+    function methods:GetRight() return self.right or 1040 end
+    function methods:GetEffectiveScale() return self.scale or 1 end
+    function methods:GetWidth() return self.width or 1920 end
+    function methods:SetHeight(value) self.height = value end
+    function methods:SetScrollChild(child) self.scrollChild = child end
+    function methods:SetVerticalScroll(value) self.verticalScroll = value end
+    function methods:Enable() self.disabled = false end
+    function methods:Disable() self.disabled = true end
+    function methods:ClearFocus() self.focused = false end
+    function methods:SetColorTexture(...) self.color = {...} end
+    function methods:SetNumeric(value) self.numeric = value end
+    function methods:SetMaxLetters(value) self.maxLetters = value end
+    function methods:SetMultiLine(value) self.multiLine = value end
+    function methods:SetAutoFocus(value) self.autoFocus = value end
+    function methods:SetFontObject(value) self.fontObject = value end
+    function methods:SetJustifyV(value) self.justifyV = value end
+    function methods:SetWordWrap(value) self.wordWrap = value end
     function methods:SetMovable(value) self.movable = value end
     function methods:StartMoving() self.moving = true end
     function methods:StopMovingOrSizing() self.moving = false end
@@ -91,8 +113,52 @@ return function(options)
     env.UIDropDownMenu_AddButton = function(info) table.insert(mock.dropdown, info) end
     env.GameTooltip = object("Tooltip", "GameTooltip")
     env.GameTooltip:Hide()
-    function env.GameTooltip:SetOwner(owner) self.owner = owner end
-    function env.GameTooltip:SetHyperlink(link) self.link = link end
+    env.GameTooltip.lines = {}
+    function env.GameTooltip:SetOwner(owner)
+        self.owner = owner
+        self.lines = {}
+        self:Fire("OnTooltipCleared")
+    end
+    function env.GameTooltip:GetItem() return nil, self.link end
+    function env.GameTooltip:AddLine(text) self.lines[#self.lines + 1] = text end
+    function env.GameTooltip:SetHyperlink(link)
+        self.link = link
+        self.lines = {}
+        self:Fire("OnTooltipCleared")
+        if mock.itemTooltipCallback then
+            mock.itemTooltipCallback(self, { id = tonumber(link:match("item:(%d+)")) })
+        else
+            self:Fire("OnTooltipSetItem")
+        end
+    end
+    if options.modernTooltip then
+        env.Enum = { TooltipDataType = { Item = 0 }, BagIndex = { ReagentBag = 5 } }
+        env.TooltipDataProcessor = {
+            AddTooltipPostCall = function(kind, callback)
+                assert(kind == 0)
+                mock.itemTooltipCallback = callback
+            end
+        }
+    end
+    mock.bags = { [0] = {} }
+    env.NUM_TOTAL_EQUIPPED_BAG_SLOTS = 5
+    env.C_Container = {
+        GetContainerNumSlots = function(bag)
+            return mock.bags[bag] and #mock.bags[bag] or 0
+        end,
+        GetContainerItemInfo = function(bag, slot)
+            return mock.bags[bag] and mock.bags[bag][slot] or nil
+        end,
+    }
+    env.GetCursorInfo = function()
+        if mock.cursor then return unpack(mock.cursor) end
+    end
+    env.ClearCursor = function()
+        mock.clearedCursor = (mock.clearedCursor or 0) + 1
+        mock.cursor = nil
+    end
+    env.GetItemIcon = function(id) return id + 1000 end
+    env.GetItemInfo = function(id) return "Item " .. tostring(id) end
     env.GetInventorySlotInfo = function(slot) return 1, "empty:" .. slot end
     env.ITEM_QUALITY_COLORS = { [2] = { r = 0, g = 1, b = 0 } }
     env.RAID_CLASS_COLORS = { ROGUE = { r = 1, g = 1, b = 0 }, MAGE = { r = 0, g = 1, b = 1 } }

@@ -70,6 +70,37 @@ function AC.DataBroker.Start(app)
                 tip:AddLine(NAME)
                 tip:AddLine("Left-click: Toggle Adventurer Companion", 1, 1, 1)
                 tip:AddLine("Right-click: Settings", 1, 1, 1)
+                local summary = AC.Exchange.Summary()
+                if summary.requests + summary.outgoing + summary.notes + summary.protected > 0 then
+                    tip:AddLine("Character Exchange", 1, 0.82, 0)
+                    tip:AddLine("Open requests: " .. summary.requests .. " | Your outgoing: " .. summary.outgoing, 1, 1, 1)
+                    tip:AddLine("Shared notes: " .. summary.notes .. " | Protected: " .. summary.protected, 1, 1, 1)
+                    if summary.blocked > 0 then tip:AddLine("Blocked outgoing queues: " .. summary.blocked, 1, 0.25, 0.15) end
+                    local function clean(value)
+                        return tostring(value):gsub("|", "||"):gsub("[\r\n]+", " ")
+                    end
+                    local shown = 0
+                    for _, record in ipairs(AC.Exchange.List("requests")) do
+                        if record.fulfilled < record.quantity and shown < 4 then
+                            tip:AddLine("Need: " .. clean(AC.Items.Name(record)) .. " x" .. (record.quantity - record.fulfilled)
+                                .. " for " .. clean(record.recipient), 1, 1, 1, true)
+                            shown = shown + 1
+                        end
+                    end
+                    local current = AC.Characters.GetCurrentKey()
+                    if current then
+                        for index, record in ipairs(AC.Exchange.List("outgoing", nil, current)) do
+                            if index > 4 then break end
+                            tip:AddLine("Send: " .. clean(AC.Items.Name(record)) .. " x" .. record.quantity
+                                .. " to " .. clean(record.recipient), 1, 1, 1, true)
+                        end
+                    end
+                    for index, note in ipairs(AC.Exchange.List("notes")) do
+                        if index > 4 then break end
+                        tip:AddLine("Note: " .. clean(note.text):sub(1, 100), 1, 1, 1, true)
+                    end
+                    tip:AddLine("Open the Exchange panel for all records.", 1, 0.82, 0)
+                end
             end
         })
         brokerRegistered = true
