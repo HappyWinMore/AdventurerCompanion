@@ -29,7 +29,9 @@ local function validRecord(kind, id, record)
         return type(record.fulfilled) == "number" and record.fulfilled >= 0
             and record.fulfilled <= record.quantity and record.fulfilled == math.floor(record.fulfilled)
     elseif kind == "outgoing" then
+        local slot = record.upgradeSlot
         return key(record.sender) and record.sender ~= record.recipient
+            and (slot == nil or (type(slot) == "number" and AC.Items.PositiveInteger(slot, 18) ~= nil and slot ~= 4))
     else
         return record.note == nil or (type(record.note) == "string" and #record.note <= 500)
     end

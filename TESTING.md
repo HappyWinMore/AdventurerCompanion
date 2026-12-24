@@ -194,3 +194,25 @@ no clipping; move the viewer over an existing unit frame and click the viewer
 and a drawer control. Verify dropdown menus, tooltips, game confirmation
 dialogs, drag, close, and multi-window focus still work. Repeat with Ellesmere
 disabled. Offline tests cannot prove actual rendering or cross-addon layering.
+
+
+### Batch 7b — one-click and bulk upgrade queue review
+
+Expected offline baseline: 286 Lua tests and 10 Python packaging tests.
+Ordinary click (or legacy Ctrl-click) on a green bag upgrade queues one
+unit and opens the selected recipient's Send to alt view, unless that
+would discard an unsaved note. Shift-click
+continues to link; craft candidates remain informational except for
+Ctrl-click material requests. Add suggested items uses the currently
+displayed bag recommendations (not an unseen replacement), independently
+revalidating each against the live inventory and existing exchange guards.
+An optional outgoing upgradeSlot field records the agreed equipment slot;
+old records remain valid, and removal releases the slot. Repeated bulk
+clicks cannot increase quantity or create substitutes for reserved slots.
+
+Live check: with two or more displayed suggestions, click one and inspect
+the outgoing recipient and quantity. Bulk-add the remainder, repeat the
+button, remove one unwanted recommendation, and verify that suggestion
+returns. Test a different alt, protected/bound gear, Crafts mode, bag
+changes, tooltip links, dragging and actual mailbox review separately.
+No physical item should move, and no mail should be sent.

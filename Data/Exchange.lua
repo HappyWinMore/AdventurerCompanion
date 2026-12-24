@@ -205,11 +205,25 @@ local function checkQueue(data, sender, recipient, item, qty, exceptID)
     return true
 end
 
-function E.AddOutgoing(recipient, value, quantity)
+function E.AddOutgoing(recipient, value, quantity, upgradeSlot)
     local data, err = AC.ExchangeStore.Get()
     if not data then return nil, err end
     local sender, item, qty = current(), AC.Items.Identity(value), amount(quantity)
     if not item or not qty then return nil, "Choose an item and a positive whole quantity." end
+    -- Optional slot marker is only used for one-item upgrade suggestions.
+    -- Ordinary manual quantities and legacy outgoing records remain unchanged.
+    if upgradeSlot ~= nil then
+        if type(upgradeSlot) ~= "number" or not AC.Items.PositiveInteger(upgradeSlot, 18)
+            or upgradeSlot == 4 or qty ~= 1 then
+            return nil, "Invalid suggested upgrade slot or quantity."
+        end
+        for _, record in pairs(data.outgoing) do
+            if record.recipient == recipient
+                and (record.itemID == item.itemID or record.upgradeSlot == upgradeSlot) then
+                return nil, "An upgrade for this item or slot is already queued."
+            end
+        end
+    end
     local existing
     for _, record in pairs(data.outgoing) do
         if record.sender == sender and record.recipient == recipient and record.itemKey == item.itemKey then
@@ -230,6 +244,7 @@ function E.AddOutgoing(recipient, value, quantity)
         stamp(existing)
     else
         item.sender, item.recipient, item.quantity = sender, recipient, qty
+        item.upgradeSlot = upgradeSlot
         existing, err = newRecord(data, "outgoing", item)
         if not existing then return nil, err end
     end

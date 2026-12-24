@@ -136,6 +136,15 @@ function AC.ExchangePanel.Attach(app)
     idLabel:SetText("ID/link:")
     local itemEntry = editBox(frame, 65, 23, 299, -88, false)
     local addByID = button(frame, "Add", 43, 369, -88, function() end)
+    local addSuggested = button(frame, "Add suggested items", 162, 250, -88, function() end)
+    addSuggested:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
+        GameTooltip:SetText("Add suggested items")
+        GameTooltip:AddLine("Queue one of each displayed bag upgrade for the selected alt. Review and remove any unwanted items.", 1,1,1,true)
+        GameTooltip:AddLine("Bags mode only. No items are moved or mailed.", 0.8,0.8,0.8,true)
+        GameTooltip:Show()
+    end)
+    addSuggested:SetScript("OnLeave", function() GameTooltip:Hide() end)
     local noteNew = button(frame, "New note", 110, 15, -88, function()
         selectedID, pendingConfirmation = nil, nil
         noteContext = false
@@ -227,6 +236,9 @@ function AC.ExchangePanel.Attach(app)
                 GameTooltip:AddLine("For: " .. plain(record.recipient), 1, 1, 1, true)
             end
             GameTooltip:AddLine("Quantity: " .. record.quantity, 1, 1, 1)
+            if mode == "outgoing" and record.upgradeSlot and AC.Gear then
+                GameTooltip:AddLine("Suggested upgrade: " .. plain(AC.Gear.Labels[record.upgradeSlot]), 0.2, 1, 0.35)
+            end
             if E.IsProtected(record.itemID) then
                 GameTooltip:AddLine("Quest protection blocks outgoing items", 1, 0.25, 0.15, true)
             end
@@ -344,6 +356,7 @@ function AC.ExchangePanel.Attach(app)
         elseif mode == "outgoing" then
             message = item .. "\n" .. plain(record.sender) .. " -> " .. plain(record.recipient)
                 .. "\nQueued: " .. record.quantity
+                .. (record.upgradeSlot and AC.Gear and (" | " .. plain(AC.Gear.Labels[record.upgradeSlot])) or "")
                 .. (E.IsProtected(record.itemID) and " | BLOCKED: protected quest item" or " | Planned, not sent")
         else
             message = item .. " | Protected for: " .. plain(record.recipient)
@@ -370,7 +383,7 @@ function AC.ExchangePanel.Attach(app)
             instructions:SetText("Drop an item or enter an item ID/link. Hover saved items to see stock.")
         elseif mode == "outgoing" then
             context:SetText("Sender: " .. plain(current or "Unknown character") .. "\nRecipient for new items: " .. plain(selected or "Select an alt"))
-            instructions:SetText("Drag from current bags. Queues are plans; use /ac mail at a mailbox.")
+            instructions:SetText("Drop from bags or add suggested items. Queues are plans; review before mailing.")
         elseif mode == "protected" then
             context:SetText("Protect for: " .. plain(selected or "Select a character") .. "\nProtection applies across all alts.")
             instructions:SetText("Drop quest items or enter an item ID/link. Explicitly remove when finished.")
@@ -387,6 +400,13 @@ function AC.ExchangePanel.Attach(app)
         setShown(idLabel, manualEntry)
         setShown(itemEntry, manualEntry)
         setShown(addByID, manualEntry)
+        setShown(addSuggested, mode == "outgoing")
+        if mode == "outgoing" and not problem and current and selected and current ~= selected
+            and app.Upgrades and app.Upgrades.GetMode() == "bag" then
+            addSuggested:Enable()
+        else
+            addSuggested:Disable()
+        end
         setShown(adventure, notes)
         setShown(noteNew, notes)
         setShown(noteScope, notes and not selectedID)
@@ -523,6 +543,15 @@ function AC.ExchangePanel.Attach(app)
         self:ClearFocus()
     end)
 
+    addSuggested:SetScript("OnClick", function()
+        local recipient, sender = app.GetSelectedKey(), AC.Characters.GetCurrentKey()
+        if mode ~= "outgoing" or not recipient or not sender or recipient == sender
+            or not app.Upgrades or app.Upgrades.GetMode() ~= "bag" then return end
+        local _, _, message, last = AC.Upgrades.QueueSuggested(recipient, app.Upgrades.GetResults())
+        GameTooltip:Hide()
+        api.ReviewOutgoing(last and last.id, message)
+    end)
+
     update:SetScript("OnClick", function()
         local record = currentRecord()
         if not record then return end
@@ -634,6 +663,26 @@ function AC.ExchangePanel.Attach(app)
         elseif frame:IsShown() then frame:Hide()
         else frame:Show() end
     end
+    -- Reveal the selected alt's outgoing list after an explicit upgrade click.
+    -- Does not invoke the mailbox or pick up any physical items.
+    function api.ReviewOutgoing(id, message)
+        -- A queue click must not silently discard a note currently being edited.
+        if frame:IsShown() and mode == "notes" then
+            local record = currentRecord()
+            if (noteBox:GetText() or "") ~= (record and record.text or "") then
+                status((message or "") .. " Save your note, then open Send to alt.")
+                return false
+            end
+        end
+        selectedID = id or (mode == "outgoing" and selectedID or nil)
+        mode, all, noteContext = "outgoing", false, false
+        addQty:SetText("1")
+        if not frame:IsShown() then frame:Show() end
+        refresh(true)
+        status(message)
+        return true
+    end
+
     -- Read-only controller helpers useful to tests and future mailbox UI.
     function api.GetMode() return mode end
     function api.GetVisibleRecords() return visibleRecords end

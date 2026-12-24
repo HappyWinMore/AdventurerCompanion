@@ -24,7 +24,7 @@ end
 
 -- Deterministically allocate at most one recommendation per slot and
 -- one per item ID (rings and one-handed weapons must not be promised twice).
-local function best(rows)
+local function best(rows, occupied, used, twoHanded)
     table.sort(rows, function(a,b)
         if a.gain ~= b.gain then return a.gain > b.gain end
         if a.ready ~= b.ready then return a.ready == true end
@@ -32,14 +32,14 @@ local function best(rows)
         if a.item.itemKey ~= b.item.itemKey then return a.item.itemKey < b.item.itemKey end
         return (a.recipe and a.recipe.recipeID or 0) < (b.recipe and b.recipe.recipeID or 0)
     end)
-    local result, used = {}, {}
+    local result = {}
+    occupied, used = occupied or {}, used or {}
     -- Main-hand / off-hand suggestions are compared independently against
-    -- the existing set. Never show a one-hand proposal beside a two-hander.
-    local twoHanded = false
+    -- the existing set. Never show an off-hand proposal beside a two-hander.
     for _, row in ipairs(rows) do
-        if not result[row.slot] and not used[row.item.itemID]
+        if not result[row.slot] and not occupied[row.slot] and not used[row.item.itemID]
             and not (row.slot == 17 and twoHanded)
-            and not (row.item.loc == "INVTYPE_2HWEAPON" and result[17]) then
+            and not (row.item.loc == "INVTYPE_2HWEAPON" and (result[17] or occupied[17])) then
             result[row.slot] = row
             used[row.item.itemID] = true
             if row.item.loc == "INVTYPE_2HWEAPON" then twoHanded = true end
@@ -79,7 +79,22 @@ function U.Find(recipient, mode)
             end
         end
     end
-    local result = best(rows)
+    local occupied, queued, twoHanded = {}, {}, false
+    if mode ~= "craft" then
+        for _, record in ipairs(AC.Exchange.List("outgoing", recipient)) do
+            -- A manually queued item also counts as already promised to this alt.
+            queued[record.itemID] = true
+            if record.upgradeSlot then
+                occupied[record.upgradeSlot] = true
+                if record.upgradeSlot == 16 then
+                    local item = G.Read(record, cache)
+                    -- If metadata is unavailable, conservatively avoid an offhand.
+                    twoHanded = twoHanded or not item or item.loc == "INVTYPE_2HWEAPON"
+                end
+            end
+        end
+    end
+    local result = best(rows, occupied, queued, twoHanded)
     local count = 0
     for _ in pairs(result) do count = count+1 end
     local suffix = mode == "craft" and (" (" .. scanned .. " profession(s) scanned)") or ""
@@ -101,7 +116,41 @@ end
 function U.Queue(recipient, slot, itemKey)
     local row, err = recheck(recipient, slot, itemKey, "bag")
     if not row then return nil, err end
-    return AC.Exchange.AddOutgoing(recipient, row.item, 1)
+    return AC.Exchange.AddOutgoing(recipient, row.item, 1, row.slot)
+end
+
+-- Bulk addition processes the displayed snapshot, never an unseen fallback.
+-- Each outgoing record is revalidated against bag stock, eligibility and
+-- protection by Queue and the ledger. Partial results remain reviewable.
+function U.QueueSuggested(recipient, suggestions)
+    if type(suggestions) ~= "table" then return 0, 0, "No displayed bag suggestions." end
+    local added, skipped, firstError, last = 0, 0, nil, nil
+    for slot = 1, 18 do
+        local row = suggestions[slot]
+        if row then
+            local saved, err
+            if type(row) == "table" and row.recipient == recipient and row.source == "bag"
+                and row.slot == slot and type(row.item) == "table" and type(row.item.itemKey) == "string" then
+                saved, err = U.Queue(recipient, slot, row.item.itemKey)
+            else
+                err = "Not a displayed bag suggestion for this recipient."
+            end
+            if saved then
+                added, last = added + 1, saved
+            else
+                skipped = skipped + 1
+                firstError = firstError or err or "Suggestion no longer available."
+            end
+        end
+    end
+    local message
+    if added == 0 and skipped == 0 then
+        message = "No bag upgrades to add."
+    else
+        message = added .. " suggested item(s) queued; " .. skipped .. " skipped."
+        if firstError then message = message .. " " .. firstError end
+    end
+    return added, skipped, message, last
 end
 
 -- Explicit modifier-click only. Requests are for this crafter, not the

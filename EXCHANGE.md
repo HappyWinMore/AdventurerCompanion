@@ -57,7 +57,13 @@ quantity. A completed request stays in the list until deliberately removed.
 3. Set **Add qty**, then drop an item from your current bags onto an empty
    cell. The item cursor is cleared back to its source; the addon creates a
    ledger record, never moves the item into another inventory slot.
-4. See queues for the selected recipient or choose **All alts**.
+4. See queues for the selected recipient or choose **All alts**. Click a
+   green Bags upgrade icon in the viewer to queue it and open this tab.
+   **Add suggested items** queues one of each currently displayed bag
+   upgrade for the selected alt, not all alts. Stale or unsafe items are
+   skipped, and already queued suggested slots are omitted. You can remove
+   anything you disagree with before preparing mail. The button is disabled
+   for the current character and in Crafts mode.
 5. Select a queue and adjust its quantity or remove it deliberately. Increases
    require the original sending character and a fresh stock check. Decreases
    and removals are possible across alts because they release reservations.

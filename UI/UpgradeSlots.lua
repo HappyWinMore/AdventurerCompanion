@@ -73,7 +73,7 @@ function AC.UpgradeSlots.Attach(app)
             GameTooltip:AddLine("Ctrl-click: request missing materials for your current character.", 1,1,1,true)
             GameTooltip:AddLine("Craft manually. Tools, cooldowns and other requirements must be checked.", 0.8,0.8,0.8,true)
         else
-            GameTooltip:AddLine("Ctrl-click: queue one for this alt (does not send mail).", 1,1,1,true)
+            GameTooltip:AddLine("Click: queue one for this alt (does not send mail).", 1,1,1,true)
         end
         GameTooltip:AddLine("Shift-click: link item. Stats are estimates; review the item tooltip.", 0.8,0.8,0.8,true)
         GameTooltip:Show()
@@ -106,7 +106,7 @@ function AC.UpgradeSlots.Attach(app)
                 if not row then return end
                 if IsShiftKeyDown and IsShiftKeyDown() then
                     if ChatEdit_InsertLink then ChatEdit_InsertLink(row.item.displayLink or row.item.itemLink) end
-                elseif IsControlKeyDown and IsControlKeyDown() then
+                elseif row.source == "bag" or (IsControlKeyDown and IsControlKeyDown()) then
                     local current = app.GetSelectedKey()
                     if current ~= row.recipient then refresh(); return end
                     local ok, message
@@ -114,7 +114,10 @@ function AC.UpgradeSlots.Attach(app)
                         ok,message = AC.Upgrades.RequestMaterials(current, row.slot, row.item.itemKey, row.recipe.recipeID)
                     else
                         ok,message = AC.Upgrades.Queue(current, row.slot, row.item.itemKey)
-                        if ok then message = "Queued one upgrade for " .. plain(current) .. "." end
+                        if ok then
+                            message = "Queued one upgrade for " .. plain(current) .. "."
+                            if app.Exchange then app.Exchange.ReviewOutgoing(ok.id, message) end
+                        end
                     end
                     GameTooltip:Hide()
                     refresh()
@@ -151,6 +154,7 @@ function AC.UpgradeSlots.Attach(app)
         if mode == "craft" then AC.Recipes.ScanOpenProfession() end
         GameTooltip:Hide()
         refresh()
+        if app.Exchange and app.Exchange.Frame:IsShown() then app.Exchange.Refresh(false) end
     end)
     -- Coalesce frequent bag and item-cache events instead of rescanning
     -- every equipment slot on every individual item load notification.

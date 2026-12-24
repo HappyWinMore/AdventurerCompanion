@@ -20,12 +20,18 @@ or a real Ellesmere skin/layout test. The public version remains 0.5.0.
 4. Hover the candidate to see its name, the alt, existing item, estimated
    score gain, stat differences and source. An empty-slot suggestion is
    explicitly described as such. Shift-click links the item to chat.
-5. **Ctrl-click** a bag candidate to queue one item to that selected alt.
-   An ordinary click only shows the comparison; it does not queue anything.
-   The recommendation and current stock are recomputed on Ctrl-click.
-6. Open Character Exchange to review and optionally remove the reservation.
-   This is a record only — no item is picked up or attached, equipped, crafted,
-   consumed, sold, deleted or mailed in Batch 4.
+5. **Click** a bag candidate to queue one item to that selected alt (the
+   original Ctrl-click shortcut also works). Hover still shows the comparison.
+   The recommendation and current stock are recomputed at click time.
+   Character Exchange opens its Send to alt tab for the selected recipient
+   unless an unsaved note is being edited (save it first, then switch tabs).
+6. Alternatively open Send to alt and click **Add suggested items** while the
+   viewer is in Bags mode. This queues one of each currently displayed
+   suggestion, independently rechecking it and skipping stale, protected or
+   otherwise invalid choices. It never substitutes an unseen alternative.
+7. Review the outgoing list and use Remove (confirm) for any item you do not
+   agree with. This is a record only — no item is picked up, attached, equipped,
+   crafted, consumed, sold, deleted or mailed by either queuing action.
 
 ## Craftable upgrade finder
 
@@ -87,6 +93,12 @@ variant where present; results and metadata lookup cache are transient.
   base binding (none, bind-on-equip, bind-on-use) qualify for bag results.
   Existing outgoing reservations are deducted across all recipients and
   item variants. Quest protection overrides the finder in both modes.
+  Bag suggestions also exclude an item ID already queued for the intended
+  recipient (from any sender). A suggestion-generated outgoing record keeps
+  an optional equipment-slot marker; that slot will not suggest more bag
+  gear while the reservation exists. Removing/reconciling the record frees
+  the slot. Old/manual records require no migration; their item ID is still
+  respected, but they are not assigned a speculative upgrade slot.
 - Item level/rarity by themselves are not evidence of an upgrade. A
   weighted base-stat score uses broad role profiles: melee, agility melee,
   hunter, tank, caster and healer. In an occupied slot, a positive gain
@@ -128,7 +140,9 @@ right now. No automatic craft API is called.
 No mailbox preparation is performed in this batch. The eventual dispatcher
 must freshly verify actual binding, trade/realm/faction restrictions,
 recipient identity, quantities and protection. The final Send remains
-manual, always. Ctrl-click queues a record only after recalculation.
+manual, always. Click (or Ctrl-click) and Add suggested items queue records
+only after recalculation. In Crafts mode, normal click remains informational,
+and Ctrl-click requests missing materials; the bulk bag button is disabled.
 Direct manual actions and other addons are outside the protection guard.
 
 ## Live-client acceptance checklist (when authorized account is available)
@@ -144,7 +158,10 @@ Direct manual actions and other addons are outside the protection guard.
   low-level hunter/shaman, untrained weapon, bound item, protected item,
   and occupied two-handed/off-hand combinations are excluded.
 - Try better/worse stats at the same slot and exact random-suffix items.
-  Check tooltip, shift-click linking and Ctrl-click queue behavior. Move
+  Check tooltip, shift-click linking, ordinary/Ctrl-click queue behavior,
+  and opening the selected alt's Send to alt tab. Bulk-add a few suggestions,
+  repeat it, remove one unwanted row and check that its suggestion returns.
+  Switch recipients and Crafts mode; confirm no unrelated queues are added. Move
   or remove a bag item while the viewer is open; the icon must disappear
   after the bag event. Protection added while visible clears suggestions.
 - Open your crafting profession with one learned equipment recipe.
