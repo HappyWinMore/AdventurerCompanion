@@ -177,7 +177,7 @@ full live-client acceptance checklist.
 ### Next planned work
 
 Batch 5: mailbox preparation and explicit reconciliation implemented; live validation pending.
-Batch 6: training and optional TomTom. Batch 7: live regression and visual
+Batch 6: shared navigation, training and Adventure Notes implemented; live validation pending. Batch 7: live regression and visual
 refinements. Batch 8: documentation and release. Nothing in Batches 3–4
 invokes mail, equip, craft, delete or sell APIs.
 
@@ -194,3 +194,20 @@ versioned SavedVariables journal; no inventory locations are persisted.
 reconciliation, and is called only by explicit user confirmation. Mail
 events never mutate fulfilment. See MAIL.md for the conservative compatibility
 conditions, manual fallback and live acceptance checks. No SendMail call.
+
+### Training and Adventure Notes boundaries (Batch 6)
+
+`Data/Destinations.lua` validates typed 0–1 map positions and captures only
+the player's observed location, including nearby NPC identity. Both training
+and note destinations use `Integrations/Navigation.lua` for the documented
+Polestar API, TomTom UID, and native/coordinate fallbacks. No arbitrary note
+text or slash string becomes executable. `Data/WeaponTrainers.lua` is a
+version-specific reference table with conservative class/level states;
+positive skill observations remain in AC_DATA, with explicit rank-zero
+observations stored separately. `Data/NoteAttachments.lua` validates and
+copies typed optional bookmark lists, retained within existing notes in
+AC_EXCHANGE. `Data/AdventureRecipes.lua` separates learned recipe spell IDs
+from vendor recipe item identities, uses live API checks and bounded
+event-driven selection. The UI shares existing note text/scope operations
+and does not persist merchant indices, live frames or provider handles.
+See ADVENTURE.md for APIs, conservative behavior and live test gates.

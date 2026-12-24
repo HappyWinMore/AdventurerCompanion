@@ -19,6 +19,7 @@ local function validRecord(kind, id, record)
     if kind == "notes" then
         return key(record.author) and type(record.text) == "string"
             and #record.text <= 500 and (record.context == nil or key(record.context))
+            and (not AC.NoteAttachments or AC.NoteAttachments.ValidList(record.attachments))
     end
     local item = AC.Items.Identity(record)
     if not item or type(record.itemID) ~= "number" or item.itemKey ~= record.itemKey

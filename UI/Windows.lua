@@ -87,6 +87,7 @@ function AC.Windows.Create()
         if frame:IsShown() then
             refresh()
             if app.Upgrades then app.Upgrades.Refresh() end
+            if app.Training then app.Training.Refresh() end
         end
     end
 

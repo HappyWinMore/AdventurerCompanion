@@ -192,3 +192,12 @@ Use `/ac mail` or visit a mailbox to review outgoing recipients and outstanding
 requests. The existing queue is not proof of delivery. The separate dispatch
 journal locks its queued lines until explicit reconciliation or release.
 Actual Send remains entirely in the native game window; see MAIL.md.
+
+### Adventure Notes (Batch 6)
+
+The Notes tab retains all existing text note operations. Bookmarks opens the
+enhanced Adventure Notes window on the selected note. Existing notes gain
+optional validated bookmark lists without a schema reset. The new window
+provides scope, item/recipe/nearby-NPC and location bookmarks, vendor reminder
+status and navigation. See ADVENTURE.md. No automated crafting/purchase or
+mail sending is added.

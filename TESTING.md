@@ -144,8 +144,7 @@ Do not treat the simulated tests as a substitute for that final game check.
 ### Next development batch
 
 Batch 5 implements mailbox preparation and explicit reconciliation.
-Continue with Batch 6 once Batch 5 local tests and CI are green. Manual final Send remains mandatory. The
-skills/trainer navigation UI is still a separate future batch. In-game
+Batch 5 CI is green; Batch 6 adds training and Adventure Notes. Manual final Send remains mandatory. The skills/trainer navigation and Adventure Notes now have their own live checklist. In-game
 verification of Batch 3 and Batch 4 UI and client APIs is mandatory;
 see EXCHANGE.md and UPGRADES.md.
 
@@ -159,3 +158,14 @@ APIs, explicit confirmation, cancellation, reload and partial/unverified
 attachment failure. No test invokes a live game client. The fake SendMail
 function fails if called by the addon. Package tests require the new runtime
 mail modules. See MAIL.md for live verification requirements.
+
+### Batch 6 training and Adventure Notes
+
+`tests/AdventureTest.lua` exercises real TOC module loading, legacy notes,
+malformed saved data, position validity, observed-NPC labeling, navigation
+provider priority and failures, native waypoint preservation, skill
+observations, scope filtering, recipe selection readiness/cancellation,
+cross-profession vendor discovery and explicit non-purchase reminder
+actions. Package tests require the new modules. Repeat ADVENTURE.md live
+acceptance checklist on the authorized test characters; simulated APIs do
+not prove client behavior or visual appearance. Batch 6 is not a release.

@@ -76,6 +76,15 @@ function AC.Commands.Register(app)
             return
         end
         if msg == "mail" then app.Mail.Toggle(); return end
+        if msg == "notes" then app.Notes.Toggle(); return end
+        if msg == "training" then
+            if not app.Frame:IsShown() then app.Frame:Show() end
+            app.Training.Toggle(); return
+        end
+        if msg == "cancel route" then
+            print(AC.Navigation.Cancel() and "AC: Route released (native pins are manual)." or "AC: Route could not be released.")
+            return
+        end
         app.ToggleViewer()
     end
 end

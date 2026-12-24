@@ -36,6 +36,9 @@ class PackageTests(unittest.TestCase):
                 "Data/Training.lua", "Data/Gear.lua", "Data/Recipes.lua", "Data/Upgrades.lua", "UI/UpgradeSlots.lua",
                 "Data/MailStore.lua", "Data/MailPlan.lua", "Data/MailDispatch.lua",
                 "Integrations/MailClient.lua", "UI/MailPanel.lua",
+                "Data/Destinations.lua", "Data/NoteAttachments.lua", "Data/WeaponTrainers.lua",
+                "Data/AdventureRecipes.lua", "Integrations/Navigation.lua",
+                "UI/TrainingPanel.lua", "UI/AdventureNotes.lua",
                 "AdventurerCompanion.toc", "Bindings.xml", "assets/minimap-icon.tga",
                 "libs/LibDBIcon-1.0/LibStub/LibStub.lua",
                 "libs/LibDBIcon-1.0/CallbackHandler-1.0/CallbackHandler-1.0.lua",
@@ -91,6 +94,12 @@ class PackageTests(unittest.TestCase):
     def test_missing_mail_module_fails(self):
         root = self.copy_runtime()
         (root / "Data" / "MailDispatch.lua").unlink()
+        with self.assertRaises(FileNotFoundError):
+            build(root, self.out)
+
+    def test_missing_adventure_module_fails(self):
+        root = self.copy_runtime()
+        (root / "Integrations" / "Navigation.lua").unlink()
         with self.assertRaises(FileNotFoundError):
             build(root, self.out)
 

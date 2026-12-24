@@ -22,15 +22,16 @@ function AC.Training.Read()
     if not api then return nil end
     local ids = { 293, 413, 118, 433 }
     for _, id in pairs(AC.Training.WeaponSkills) do ids[#ids+1] = id end
-    local learned, available = {}, false
+    local learned, observed, available = {}, {}, false
     for _, id in ipairs(ids) do
         local ok, info = pcall(api, id)
         if not ok then return nil end
         if type(info) == "table" and info.skillID == id
             and type(info.rank) == "number" and info.rank >= 0 then
             available = true
-            if info.rank > 0 then learned[id] = true end
+            if info.rank > 0 then learned[id] = true; observed[id] = true
+            else observed[id] = false end
         end
     end
-    return available and learned or nil
+    return available and learned or nil, available and observed or nil
 end

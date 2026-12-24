@@ -355,14 +355,22 @@ function E.EditProtection(id, quantity, note)
     return changed(record)
 end
 
-function E.AddNote(value, context)
+function E.AddNote(value, context, attachment)
     local data, err = AC.ExchangeStore.Get()
     if not data then return nil, err end
     local author, clean = current(), text(value)
     if not author or not clean then return nil, "A current character and note text (1-500 bytes) are required." end
-    if context and not character(context) then return nil, "Select a known character or make the note global." end
+    if context ~= nil and not character(context) then return nil, "Select a known character or make the note global." end
+    local attachments
+    if attachment ~= nil then
+        local a=AC.NoteAttachments and AC.NoteAttachments.Copy(attachment)
+        if not a then return nil, "Invalid note bookmark." end
+        a.discoveredBy=author
+        if not AC.NoteAttachments.Valid(a) then return nil, "Invalid discovering character." end
+        attachments={a}
+    end
     local record
-    record, err = newRecord(data, "notes", { author = author, text = clean, context = context })
+    record, err = newRecord(data, "notes", { author = author, text = clean, context = context, attachments=attachments })
     if not record then return nil, err end
     return changed(record)
 end
@@ -375,6 +383,59 @@ function E.EditNote(id, value)
     record.text = clean
     stamp(record)
     return changed(record)
+end
+
+-- Add typed note bookmarks without rewriting existing note text or moving items.
+function E.AddNoteAttachment(id, value)
+    local data, err = AC.ExchangeStore.Get()
+    if not data then return nil, err end
+    local record, a = data.notes[id], AC.NoteAttachments.Copy(value)
+    local author = current()
+    if not record or not a or not author then return nil, "Invalid note, bookmark or current character." end
+    local list = record.attachments or {}
+    if #list >= AC.NoteAttachments.MAX then return nil, "Note already has six bookmarks." end
+    a.discoveredBy = author
+    if not AC.NoteAttachments.Valid(a) then return nil, "Invalid discovering character." end
+    list[#list+1] = a
+    record.attachments = list
+    stamp(record)
+    return changed(record)
+end
+
+function E.RemoveNoteAttachment(id, index, expected)
+    local data, err = AC.ExchangeStore.Get()
+    if not data then return nil, err end
+    local r = data.notes[id]
+    local a = r and r.attachments and r.attachments[index]
+    if not a or a ~= expected then return nil, "Bookmark changed; select it again." end
+    table.remove(r.attachments,index)
+    stamp(r)
+    return changed(r)
+end
+
+function E.SetVendorState(id,index,expected,state)
+    local data, err = AC.ExchangeStore.Get()
+    if not data then return nil, err end
+    local r = data.notes[id]
+    local a = r and r.attachments and r.attachments[index]
+    if not a or a ~= expected or a.kind ~= "vendor"
+        or (state ~= "outstanding" and state ~= "completed" and state ~= "dismissed") then
+        return nil, "Invalid vendor reminder."
+    end
+    a.state = state
+    stamp(r)
+    return changed(r)
+end
+
+-- Optional character scope, independent of the attached item's profession.
+function E.SetNoteContext(id,context)
+    local data, err = AC.ExchangeStore.Get()
+    if not data then return nil, err end
+    local r=data.notes[id]
+    if not r or (context ~= nil and not character(context)) then return nil, "Invalid note or character." end
+    r.context=context
+    stamp(r)
+    return changed(r)
 end
 
 -- Deliberate ledger removal; no item is removed from any actual inventory.

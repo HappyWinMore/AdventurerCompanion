@@ -18,7 +18,7 @@ function AC.Professions.Read()
 
         for i = 1, 6 do
             if ids[i] then
-                local name, _, rank, maxRank =
+                local name, _, rank, maxRank, _, _, skillLine =
                     GetProfessionInfo(ids[i])
 
                 if name and type(rank) == "number"
@@ -27,7 +27,8 @@ function AC.Professions.Read()
                     result[#result + 1] = {
                         name = name,
                         rank = rank,
-                        maxRank = maxRank
+                        maxRank = maxRank,
+                        skillLine = type(skillLine) == "number" and skillLine > 0 and skillLine or nil
                     }
                 end
             end

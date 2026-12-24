@@ -6,7 +6,7 @@
 ## IconTexture: Interface\AddOns\AdventurerCompanion\assets\minimap-icon.tga
 ## SavedVariables: AC_DATA, AC_SETTINGS, AC_EXCHANGE, AC_MAIL_DISPATCH
 ## Dependencies: Syndicator
-## OptionalDeps: EllesmereUI, EllesmereUIBlizzardSkin, EllesmereUIDataBars
+## OptionalDeps: EllesmereUI, EllesmereUIBlizzardSkin, EllesmereUIDataBars, Polestar, TomTom
 libs\LibDBIcon-1.0\embeds.xml
 libs\LibDBIcon-1.0\LibDBIcon-1.0\LibDBIcon-1.0.lua
 Core\Settings.lua
@@ -17,6 +17,9 @@ Data\Professions.lua
 Data\Training.lua
 Data\Metadata.lua
 Data\Items.lua
+Data\Destinations.lua
+Data\NoteAttachments.lua
+Data\WeaponTrainers.lua
 Data\Inventory.lua
 Data\ExchangeStore.lua
 Data\MailStore.lua
@@ -26,9 +29,11 @@ Integrations\MailClient.lua
 Data\MailDispatch.lua
 Data\Gear.lua
 Data\Recipes.lua
+Data\AdventureRecipes.lua
 Data\Upgrades.lua
 Core\Collection.lua
 Core\Commands.lua
+Integrations\Navigation.lua
 Integrations\DataBroker.lua
 Integrations\Ellesmere.lua
 Integrations\ProtectedTooltips.lua
@@ -38,4 +43,6 @@ UI\Windows.lua
 UI\ExchangePanel.lua
 UI\UpgradeSlots.lua
 UI\MailPanel.lua
+UI\TrainingPanel.lua
+UI\AdventureNotes.lua
 AdventurerCompanion.lua

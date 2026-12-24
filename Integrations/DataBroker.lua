@@ -70,6 +70,10 @@ function AC.DataBroker.Start(app)
                 tip:AddLine(NAME)
                 tip:AddLine("Left-click: Toggle Adventurer Companion", 1, 1, 1)
                 tip:AddLine("Right-click: Settings", 1, 1, 1)
+                local pendingRecipes = AC.NoteAttachments.PendingFor(AC.Characters.GetCurrentKey())
+                if pendingRecipes > 0 then
+                    tip:AddLine("Your vendor recipe reminders: " .. pendingRecipes .. " (/ac notes)", 1, 0.82, 0)
+                end
                 local summary = AC.Exchange.Summary()
                 if summary.requests + summary.outgoing + summary.notes + summary.protected > 0 then
                     tip:AddLine("Character Exchange", 1, 0.82, 0)
