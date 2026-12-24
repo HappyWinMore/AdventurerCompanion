@@ -113,71 +113,37 @@ function AC.Windows.Create()
     return app
 end
 
--- Focus only AC-owned windows. Keep attached drawers in their viewer's strata
--- and raise that entire group on show or mouse interaction. DIALOG is above
--- most unit frames but still below fullscreen dialogs and tooltips.
+-- Use a stable dialog strata for owned windows, and raise only when a
+-- window opens. Never hook mouse scripts on child frames: even a decorative
+-- inset can become a mouse target and swallow the controls behind it.
+-- Avoid SetToplevel and changing strata during a mouse press.
 function AC.Windows.EnableFocus(app)
-    local focused
-    local hooked = {}
+    local viewer = app.Frame
     local drawers = { app.Exchange.Frame, app.Training.Frame }
 
-    -- WoW Forever rejects the XML-only "PARENT" value at runtime. Assign
-    -- both drawers the same concrete strata whenever the viewer changes.
-    local function setGroupStrata(root, strata)
-        root:SetFrameStrata(strata)
-        if root == app.Frame then
+    local function setGroupStrata(root)
+        root:SetFrameStrata("DIALOG")
+        if root == viewer then
             for _, drawer in ipairs(drawers) do
-                drawer:SetFrameStrata(strata)
+                drawer:SetFrameStrata("DIALOG")
             end
         end
     end
 
-    local function focus(root)
-        if not root:IsShown() then return end
-        if focused and focused ~= root then setGroupStrata(focused, "HIGH") end
-        focused = root
-        setGroupStrata(root, "DIALOG")
-        root:Raise()
-    end
-
-    local function watch(frame, root)
-        if not hooked[frame] then
-            hooked[frame] = true
-            if frame:HasScript("OnMouseDown") then
-                frame:HookScript("OnMouseDown", function() focus(root) end)
-            end
-        end
-        -- GetChildren returns frames, not texture/font regions. Do not alter
-        -- any child mouse enablement, bindings, or existing scripts.
-        for _, child in ipairs({ frame:GetChildren() }) do
-            watch(child, root)
-        end
-    end
-
-    local roots = { app.Frame, app.Settings.Frame, app.Mail.Frame, app.Notes.Frame }
-    for _, root in ipairs(roots) do
-        setGroupStrata(root, "HIGH")
-        root:SetToplevel(true)
-        watch(root, root)
+    for _, root in ipairs({ viewer, app.Settings.Frame, app.Mail.Frame, app.Notes.Frame }) do
+        setGroupStrata(root)
         root:HookScript("OnShow", function(self)
-            watch(self, self)
-            focus(self)
-        end)
-        root:HookScript("OnHide", function(self)
-            if focused == self then focused = nil end
-            setGroupStrata(self, "HIGH")
+            setGroupStrata(self)
+            self:Raise()
         end)
     end
 
+    -- A drawer belongs to the viewer group; its opening raises that group,
+    -- not an unrelated window. No change to any mouse/drag scripts.
     for _, drawer in ipairs(drawers) do
-        drawer:HookScript("OnShow", function(self)
-            watch(self, app.Frame)
-            focus(app.Frame)
+        drawer:HookScript("OnShow", function()
+            setGroupStrata(viewer)
+            if viewer:IsShown() then viewer:Raise() end
         end)
-    end
-
-    -- Exchange cells and note rows may be created after the drawer is opened.
-    function app.WatchViewerFocus(control)
-        watch(control, app.Frame)
     end
 end

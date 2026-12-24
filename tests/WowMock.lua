@@ -15,7 +15,9 @@ return function(options)
     local function object(kind, name, parent)
         local o = setmetatable({ kind = kind, name = name, parent = parent,
             shown = true, scripts = {}, hooks = {}, events = {}, children = {},
-            font = "mock-font", fontSize = 12 }, { __index = methods })
+            font = "mock-font", fontSize = 12,
+            mouseEnabled = kind == "Button" or kind == "CheckButton" or kind == "EditBox" },
+            { __index = methods })
         if name then env[name] = o end
         if parent then table.insert(parent.children, o) end
         return o
@@ -47,8 +49,19 @@ return function(options)
     end
     function methods:SetToplevel(value) self.toplevel = value end
     function methods:Raise() self.raises = (self.raises or 0) + 1 end
-    function methods:SetScript(event, callback) self.scripts[event] = callback end
+    -- Mouse scripts can implicitly turn otherwise decorative frames into
+    -- mouse targets, even without an explicit EnableMouse(true) call.
+    local mouseScripts = {
+        OnMouseDown = true, OnMouseUp = true, OnEnter = true, OnLeave = true,
+    }
+    function methods:EnableMouse(value) self.mouseEnabled = not not value end
+    function methods:IsMouseEnabled() return self.mouseEnabled end
+    function methods:SetScript(event, callback)
+        self.scripts[event] = callback
+        if callback and mouseScripts[event] then self:EnableMouse(true) end
+    end
     function methods:HookScript(event, callback)
+        if mouseScripts[event] then self:EnableMouse(true) end
         self.hooks[event] = self.hooks[event] or {}
         table.insert(self.hooks[event], callback)
     end
@@ -110,7 +123,7 @@ return function(options)
     function methods:StartMoving() self.moving = true end
     function methods:StopMovingOrSizing() self.moving = false end
     -- Visual calls that are not under test; unknown methods still fail.
-    for _, method in ipairs({ "EnableMouse", "RegisterForDrag", "SetClampedToScreen",
+    for _, method in ipairs({ "RegisterForDrag", "SetClampedToScreen",
         "SetAllPoints", "SetBlendMode", "RegisterForClicks", "SetJustifyH",
         "SetNormalTexture", "SetHighlightTexture" }) do
         methods[method] = function() end

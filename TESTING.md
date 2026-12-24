@@ -172,19 +172,21 @@ not prove client behavior or visual appearance. Batch 6 is not a release.
 
 ### Batch 7a — optional window skin and foreground focus
 
-Expected offline baseline after the Forever strata hotfix: 275 Lua tests and
+Expected offline baseline after the mouse-input hotfix: 276 Lua tests and
 10 Python packaging tests.
 Ellesmere's existing AdventurerCompanion registration now applies the same
 shell, inset, close-button and title-font helpers to Character Exchange,
 Skills & Training, Character Mail and Adventure Notes. Native widget controls,
 equipment rarity borders and the original dropdown remain intact.
 
-AC-owned top-level windows use HIGH strata at rest and DIALOG when focused.
-Opening a window or clicking one of its controls raises it; the previous AC
-group returns to HIGH. Attached drawers are explicitly assigned the viewer's
-concrete strata (HIGH or DIALOG) and focus it instead of competing with it.
-The Forever client rejected SetFrameStrata('PARENT'); that XML-only value is
-now rejected by the offline mock too. No external frames are modified.
+AC-owned windows and attached drawers use a stable DIALOG strata and raise
+on show, not on mouse clicks. This deliberately trades auto-raise-on-click
+for predictable input and avoids SetToplevel/recursive mouse hooks.
+The Forever client rejected SetFrameStrata('PARENT'); that XML layout value
+is rejected by the offline mock. The mock also models implicit mouse
+enablement via mouse-script registration. Regression tests ensure decorative
+insets remain non-interactive and original controls retain their input hooks.
+No external frames are modified.
 
 Live checks with Ellesmere enabled: open the viewer and Exchange, then
 Training, Notes and Mail when available. Verify consistent panel shells and
