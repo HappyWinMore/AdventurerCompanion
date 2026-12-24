@@ -30,9 +30,17 @@ return function(options)
         end
         return unpack(frames)
     end
-    function methods:SetFrameStrata(strata) self.strata = strata end
+    -- "PARENT" is an XML layout value, not a valid runtime argument in Forever.
+    local assignableStrata = {
+        BACKGROUND = true, LOW = true, MEDIUM = true, HIGH = true,
+        DIALOG = true, FULLSCREEN = true, FULLSCREEN_DIALOG = true, TOOLTIP = true,
+    }
+    function methods:SetFrameStrata(strata)
+        assert(assignableStrata[strata], "SetFrameStrata: invalid runtime strata")
+        self.strata = strata
+    end
     function methods:GetFrameStrata()
-        if not self.strata or self.strata == "PARENT" then
+        if not self.strata then
             return self.parent and self.parent:GetFrameStrata() or "MEDIUM"
         end
         return self.strata

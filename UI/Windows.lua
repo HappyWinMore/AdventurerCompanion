@@ -119,11 +119,24 @@ end
 function AC.Windows.EnableFocus(app)
     local focused
     local hooked = {}
+    local drawers = { app.Exchange.Frame, app.Training.Frame }
+
+    -- WoW Forever rejects the XML-only "PARENT" value at runtime. Assign
+    -- both drawers the same concrete strata whenever the viewer changes.
+    local function setGroupStrata(root, strata)
+        root:SetFrameStrata(strata)
+        if root == app.Frame then
+            for _, drawer in ipairs(drawers) do
+                drawer:SetFrameStrata(strata)
+            end
+        end
+    end
+
     local function focus(root)
         if not root:IsShown() then return end
-        if focused and focused ~= root then focused:SetFrameStrata("HIGH") end
+        if focused and focused ~= root then setGroupStrata(focused, "HIGH") end
         focused = root
-        root:SetFrameStrata("DIALOG")
+        setGroupStrata(root, "DIALOG")
         root:Raise()
     end
 
@@ -143,7 +156,7 @@ function AC.Windows.EnableFocus(app)
 
     local roots = { app.Frame, app.Settings.Frame, app.Mail.Frame, app.Notes.Frame }
     for _, root in ipairs(roots) do
-        root:SetFrameStrata("HIGH")
+        setGroupStrata(root, "HIGH")
         root:SetToplevel(true)
         watch(root, root)
         root:HookScript("OnShow", function(self)
@@ -152,12 +165,11 @@ function AC.Windows.EnableFocus(app)
         end)
         root:HookScript("OnHide", function(self)
             if focused == self then focused = nil end
-            self:SetFrameStrata("HIGH")
+            setGroupStrata(self, "HIGH")
         end)
     end
 
-    for _, drawer in ipairs({ app.Exchange.Frame, app.Training.Frame }) do
-        drawer:SetFrameStrata("PARENT")
+    for _, drawer in ipairs(drawers) do
         drawer:HookScript("OnShow", function(self)
             watch(self, app.Frame)
             focus(app.Frame)
