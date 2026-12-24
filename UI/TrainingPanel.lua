@@ -17,7 +17,7 @@ end
 
 function AC.TrainingPanel.Attach(app)
     local frame=CreateFrame("Frame","ACTrainingFrame",app.Frame,"BasicFrameTemplateWithInset")
-    frame:SetSize(460,490); frame:SetClampedToScreen(true); frame:Hide()
+    frame:SetSize(460,490); frame:SetClampedToScreen(true); frame:EnableMouse(true); frame:Hide()
     local title=label(frame,15,-8,425); title:SetText("Skills & Training")
     local context=label(frame,15,-37,425)
     local status=label(frame,15,-447,425); status:SetWordWrap(true)
@@ -115,6 +115,6 @@ function AC.TrainingPanel.Attach(app)
     access:SetScript("OnLeave",function() GameTooltip:Hide() end)
     app.SubscribeSelectionChanged(function() if frame:IsShown() then refresh() end end)
     app.Frame:HookScript("OnHide",function() frame:Hide() end)
-    return {Frame=frame,Refresh=function() if frame:IsShown() then refresh() end end,
+    return {Frame=frame,Title=title,Refresh=function() if frame:IsShown() then refresh() end end,
         Toggle=showOrHide,Button=access}
 end

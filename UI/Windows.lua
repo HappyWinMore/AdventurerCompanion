@@ -112,3 +112,60 @@ function AC.Windows.Create()
 
     return app
 end
+
+-- Focus only AC-owned windows. Keep attached drawers in their viewer's strata
+-- and raise that entire group on show or mouse interaction. DIALOG is above
+-- most unit frames but still below fullscreen dialogs and tooltips.
+function AC.Windows.EnableFocus(app)
+    local focused
+    local hooked = {}
+    local function focus(root)
+        if not root:IsShown() then return end
+        if focused and focused ~= root then focused:SetFrameStrata("HIGH") end
+        focused = root
+        root:SetFrameStrata("DIALOG")
+        root:Raise()
+    end
+
+    local function watch(frame, root)
+        if not hooked[frame] then
+            hooked[frame] = true
+            if frame:HasScript("OnMouseDown") then
+                frame:HookScript("OnMouseDown", function() focus(root) end)
+            end
+        end
+        -- GetChildren returns frames, not texture/font regions. Do not alter
+        -- any child mouse enablement, bindings, or existing scripts.
+        for _, child in ipairs({ frame:GetChildren() }) do
+            watch(child, root)
+        end
+    end
+
+    local roots = { app.Frame, app.Settings.Frame, app.Mail.Frame, app.Notes.Frame }
+    for _, root in ipairs(roots) do
+        root:SetFrameStrata("HIGH")
+        root:SetToplevel(true)
+        watch(root, root)
+        root:HookScript("OnShow", function(self)
+            watch(self, self)
+            focus(self)
+        end)
+        root:HookScript("OnHide", function(self)
+            if focused == self then focused = nil end
+            self:SetFrameStrata("HIGH")
+        end)
+    end
+
+    for _, drawer in ipairs({ app.Exchange.Frame, app.Training.Frame }) do
+        drawer:SetFrameStrata("PARENT")
+        drawer:HookScript("OnShow", function(self)
+            watch(self, app.Frame)
+            focus(app.Frame)
+        end)
+    end
+
+    -- Exchange cells and note rows may be created after the drawer is opened.
+    function app.WatchViewerFocus(control)
+        watch(control, app.Frame)
+    end
+end

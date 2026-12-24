@@ -23,27 +23,28 @@ function AC.Ellesmere.Register(app)
     local skin = app.Skin
 
     EllesmereUI.RegisterSkin("AdventurerCompanion", function(S)
-        S.Shell(viewer)
-        S.Shell(settings.Frame)
-
-        if settings.Frame.Inset and S.Inset then
-            S.Inset(settings.Frame.Inset)
+        local function shell(frame, title)
+            S.Shell(frame)
+            if frame.Inset and S.Inset then S.Inset(frame.Inset) end
+            if frame.CloseButton and S.CloseButton then S.CloseButton(frame.CloseButton) end
+            if title and S.Font then S.Font(title) end
         end
-        if settings.Frame.CloseButton and S.CloseButton then
-            S.CloseButton(settings.Frame.CloseButton)
+
+        shell(viewer, skin.Title)
+        shell(settings.Frame, settings.Title)
+
+        -- All panels are constructed before registration. Keep the same skin
+        -- entry and optional helpers as the original viewer/settings windows.
+        for _, panel in ipairs({ app.Exchange, app.Training, app.Mail, app.Notes }) do
+            shell(panel.Frame, panel.Title)
         end
         if S.Font then
-            S.Font(settings.Title)
             S.Font(settings.GeneralHeading)
             S.Font(settings.KeybindHeading)
             S.Font(settings.MinimapCheckbox.Text)
         end
 
-        if viewer.Inset and S.Inset then S.Inset(viewer.Inset) end
-        if viewer.CloseButton and S.CloseButton then S.CloseButton(viewer.CloseButton) end
-
         if S.Font then
-            S.Font(skin.Title)
             S.Font(skin.Status)
             for _, field in ipairs(skin.Fields) do
                 S.Font(field)

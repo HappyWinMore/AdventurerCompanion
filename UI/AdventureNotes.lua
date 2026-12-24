@@ -371,5 +371,5 @@ function AC.AdventureNotes.Create(app)
         elseif event=="MERCHANT_CLOSED" and vendorButton then vendorButton:Hide() end
         if frame:IsShown() and mode~="notes" then candidate=nil; refresh(false) end
     end)
-    return {Frame=frame,Open=open,Toggle=function() if frame:IsShown() then frame:Hide() else open() end end}
+    return {Frame=frame,Title=title,Open=open,Toggle=function() if frame:IsShown() then frame:Hide() else open() end end}
 end

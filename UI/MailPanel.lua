@@ -49,7 +49,7 @@ function AC.MailPanel.Create()
     local mode, selected, page = "outgoing", nil, 1
     local preview, confirmation, refresh, recipients = nil, nil, nil, {}
     local rows, rowData = {}, {}
-    local api = { Frame = frame }
+    local api = { Frame = frame, Title = title }
 
     local function message(s) status:SetText(plain(s)) end
     local function switch(nextMode)

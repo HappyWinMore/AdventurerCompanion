@@ -96,7 +96,7 @@ function AC.ExchangePanel.Attach(app)
     local tabs, cells, noteRows = {}, {}, {}
     local visibleRecords = {}
     local refresh, selectRecord, dropItem, switchMode
-    local api = { Frame = frame }
+    local api = { Frame = frame, Title = title }
 
     local function status(message)
         textStatus:SetText(plain(message or ""))
@@ -273,6 +273,7 @@ function AC.ExchangePanel.Attach(app)
         end)
         cell:SetScript("OnEnter", showItemTooltip)
         cell:SetScript("OnLeave", function() GameTooltip:Hide() end)
+        if app.WatchViewerFocus then app.WatchViewerFocus(cell) end
         cells[index] = cell
         return cell
     end
@@ -293,6 +294,7 @@ function AC.ExchangePanel.Attach(app)
             GameTooltip:Show()
         end)
         row:SetScript("OnLeave", function() GameTooltip:Hide() end)
+        if app.WatchViewerFocus then app.WatchViewerFocus(row) end
         noteRows[index] = row
         return row
     end

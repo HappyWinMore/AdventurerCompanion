@@ -169,3 +169,23 @@ cross-profession vendor discovery and explicit non-purchase reminder
 actions. Package tests require the new modules. Repeat ADVENTURE.md live
 acceptance checklist on the authorized test characters; simulated APIs do
 not prove client behavior or visual appearance. Batch 6 is not a release.
+
+### Batch 7a — optional window skin and foreground focus
+
+Expected offline baseline: 274 Lua tests and 10 Python packaging tests.
+Ellesmere's existing AdventurerCompanion registration now applies the same
+shell, inset, close-button and title-font helpers to Character Exchange,
+Skills & Training, Character Mail and Adventure Notes. Native widget controls,
+equipment rarity borders and the original dropdown remain intact.
+
+AC-owned top-level windows use HIGH strata at rest and DIALOG when focused.
+Opening a window or clicking one of its controls raises it; the previous AC
+group returns to HIGH. Attached drawers inherit their viewer's strata and
+focus it instead of competing with it. No external frames are modified.
+
+Live checks with Ellesmere enabled: open the viewer and Exchange, then
+Training, Notes and Mail when available. Verify consistent panel shells and
+no clipping; move the viewer over an existing unit frame and click the viewer
+and a drawer control. Verify dropdown menus, tooltips, game confirmation
+dialogs, drag, close, and multi-window focus still work. Repeat with Ellesmere
+disabled. Offline tests cannot prove actual rendering or cross-addon layering.

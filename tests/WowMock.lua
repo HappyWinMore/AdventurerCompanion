@@ -20,6 +20,25 @@ return function(options)
         if parent then table.insert(parent.children, o) end
         return o
     end
+    function methods:HasScript(event) return event == "OnMouseDown" end
+    function methods:GetChildren()
+        local frames = {}
+        for _, child in ipairs(self.children) do
+            if child.kind ~= "FontString" and child.kind ~= "Texture" then
+                frames[#frames + 1] = child
+            end
+        end
+        return unpack(frames)
+    end
+    function methods:SetFrameStrata(strata) self.strata = strata end
+    function methods:GetFrameStrata()
+        if not self.strata or self.strata == "PARENT" then
+            return self.parent and self.parent:GetFrameStrata() or "MEDIUM"
+        end
+        return self.strata
+    end
+    function methods:SetToplevel(value) self.toplevel = value end
+    function methods:Raise() self.raises = (self.raises or 0) + 1 end
     function methods:SetScript(event, callback) self.scripts[event] = callback end
     function methods:HookScript(event, callback)
         self.hooks[event] = self.hooks[event] or {}
