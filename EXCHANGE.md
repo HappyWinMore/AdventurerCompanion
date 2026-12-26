@@ -13,7 +13,11 @@ Click the **Exchange** button at its top left, or use `/ac exchange`.
 The side panel opens on the right if there is room, otherwise on the left
 when that fits. On small screens it chooses the side with more space and
 clamps to the screen; an overlap may be unavoidable. Close its own X to
-collapse it without closing the existing viewer.
+collapse it without closing the existing viewer. Drag the title bar or
+unused window background of either the viewer or Character Exchange to
+move the linked pair. The drawer chooses its side again when you release
+the mouse. Buttons, editable fields and item slots retain their own input
+handling (including accepting bag item drops).
 
 The panel has four modes. Item views have a scrolling grid that automatically
 adds a new row if the last row is occupied. Empty cells show a plus sign.

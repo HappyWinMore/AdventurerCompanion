@@ -95,10 +95,12 @@ return function(T)
         T.equal(choose(100, 590, 900, 420), "RIGHT")
         T.equal(choose(nil, nil, 900, 420), "RIGHT")
         AC.App.Exchange.Toggle()
+        e.ACFrame:Fire("OnDragStart")
         e.ACFrame.left, e.ACFrame.right = 1200, 1690
         e.ACFrame:Fire("OnDragStop")
         T.equal(AC.App.Exchange.Side, "LEFT")
         T.equal(e.ACExchangeFrame.point[1], "TOPRIGHT")
+        e.ACFrame:Fire("OnDragStart")
         e.ACFrame.left, e.ACFrame.right = 10, 500
         e.ACFrame:Fire("OnDragStop")
         T.equal(AC.App.Exchange.Side, "RIGHT")

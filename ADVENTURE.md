@@ -13,6 +13,10 @@ Open `/ac`, select a character, and click **Skills & Training** beneath the
 professions (or use `/ac training`). The attached side panel shows one
 compact row per weapon skill: skill, state and trainer/city. **All skills**
 includes class-incompatible rows; **Class skills** shows relevant skills.
+Drag the title bar or unused background of either window to move the
+viewer and Training panel together; the panel rechecks its position on
+release. Standalone Adventure Notes, Mail and Settings retain independent
+positions.
 A check indicates a positively observed learned skill, an empty check is an
 explicit rank-zero observation, an unavailable or unknown state is not
 treated as unlearned. The selected alt must have been visited on this build
@@ -40,6 +44,9 @@ Batch 4's upgrade logic, not in this weapon-master list.
 ## Adventure Notes
 
 Open via `/ac notes` or Character Exchange > Notes > **Bookmarks**.
+Adventure Notes is a standalone window and opens above the viewer and its
+attached panels. Clicking Bookmarks while Notes is already open brings it
+forward again without repositioning it. Move Notes independently.
 Text notes from the original Exchange remain editable and retain their
 attachments. The left list is searchable/paged. Cycle the filter to see all
 notes, the logged-in character's notes, the viewer's selected alt, or their

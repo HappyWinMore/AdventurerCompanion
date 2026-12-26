@@ -211,3 +211,18 @@ from vendor recipe item identities, uses live API checks and bounded
 event-driven selection. The UI shares existing note text/scope operations
 and does not persist merchant indices, live frames or provider handles.
 See ADVENTURE.md for APIs, conservative behavior and live test gates.
+
+
+### Window ownership and foreground (Batch 7c)
+
+The character viewer is the movable root of the Exchange and Training
+drawers. The shared drag controller moves only that root and recalculates
+the open drawer anchor on release. All three shells use DIALOG strata.
+Settings, Character Mail and Adventure Notes are separate roots with
+independent dragging and a higher FULLSCREEN layer. Their explicit
+opening paths use AC.Windows.ShowStandalone; the existing OnShow
+handlers restore the correct strata and raise the opened window, and
+repeat-open calls raise without hiding or repositioning the window.
+AC.Windows.ApplyStrata restores owned shell strata after an optional
+Ellesmere skin callback. No input interception, recursive mouse scripts,
+or changes to external game/addon window strata are used.

@@ -224,7 +224,7 @@ function AC.SettingsWindow.Create(f)
     -- Settings window navigation
     local function openSettings()
         f:Hide()
-        settings:Show()
+        AC.Windows.ShowStandalone(settings)
     end
 
     local function toggleSettings()

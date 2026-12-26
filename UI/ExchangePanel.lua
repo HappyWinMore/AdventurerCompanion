@@ -627,9 +627,6 @@ function AC.ExchangePanel.Attach(app)
     viewer:HookScript("OnShow", function()
         if frame:IsShown() then anchor(); refresh(true) end
     end)
-    viewer:HookScript("OnDragStop", function()
-        if frame:IsShown() then anchor() end
-    end)
     app.SubscribeSelectionChanged(function()
         if frame:IsShown() and viewer:IsShown() then
             if mode == "notes" then
@@ -687,5 +684,6 @@ function AC.ExchangePanel.Attach(app)
     function api.GetMode() return mode end
     function api.GetVisibleRecords() return visibleRecords end
     api.Refresh = refresh
+    api.Reanchor = anchor
     return api
 end

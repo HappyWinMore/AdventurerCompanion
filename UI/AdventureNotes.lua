@@ -350,7 +350,7 @@ function AC.AdventureNotes.Create(app)
             selected,index=nil,nil
             scope=nil; noteBox:SetText(""); searchBox:SetText("")
         end
-        frame:Show(); refresh(false)
+        AC.Windows.ShowStandalone(frame); refresh(false)
     end
     E.Subscribe(function() if frame:IsShown() then confirmation=nil; refresh(false) end end)
     app.SubscribeSelectionChanged(function() if frame:IsShown() then refresh(false) end end)

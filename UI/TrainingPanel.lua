@@ -116,5 +116,5 @@ function AC.TrainingPanel.Attach(app)
     app.SubscribeSelectionChanged(function() if frame:IsShown() then refresh() end end)
     app.Frame:HookScript("OnHide",function() frame:Hide() end)
     return {Frame=frame,Title=title,Refresh=function() if frame:IsShown() then refresh() end end,
-        Toggle=showOrHide,Button=access}
+        Toggle=showOrHide,Button=access,Reanchor=position}
 end

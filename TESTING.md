@@ -179,7 +179,7 @@ shell, inset, close-button and title-font helpers to Character Exchange,
 Skills & Training, Character Mail and Adventure Notes. Native widget controls,
 equipment rarity borders and the original dropdown remain intact.
 
-AC-owned windows and attached drawers use a stable DIALOG strata and raise
+At Batch 7a, AC-owned windows and attached drawers used DIALOG strata and raised
 on show, not on mouse clicks. This deliberately trades auto-raise-on-click
 for predictable input and avoids SetToplevel/recursive mouse hooks.
 The Forever client rejected SetFrameStrata('PARENT'); that XML layout value
@@ -216,3 +216,75 @@ button, remove one unwanted recommendation, and verify that suggestion
 returns. Test a different alt, protected/bound gear, Crafts mode, bag
 changes, tooltip links, dragging and actual mailbox review separately.
 No physical item should move, and no mail should be sent.
+
+
+### AC-001 — linked window dragging and positioning
+
+Expected offline baseline: 291 Lua tests and 10 Python packaging tests.
+Only the main viewer moves; Exchange and Skills & Training use their
+existing relative anchors. Either shell accepts a left-button drag, and
+the open drawer chooses its side again on release. A temporary non-mouse
+watcher checks the actual left button during active drags: moving the
+parent from a child drag can lose its native OnDragStop event. Hiding the
+source or viewer cleans up movement; there are no recursive mouse hooks.
+Standalone Settings, Mail and Adventure Notes keep independent dragging.
+
+Live acceptance (with Ellesmere enabled, and without if feasible):
+
+- Open Exchange. Left-drag its title bar or unused background; both windows
+  should move together. Release normally, then repeat from the viewer.
+- Drag towards the right and left screen edges. Check the drawer remains
+  attached and chooses an appropriate side after release. A narrow screen
+  may still require overlap.
+- Repeat for Skills & Training, including a release outside the window.
+- Close the drawer or viewer, reopen, and verify no frame follows the cursor.
+- Test the character dropdown, Exchange tabs, quantities, item drops, note
+  edits, training buttons, tooltips, close buttons and upgrade queue actions.
+- Verify independent Settings, Mail and Adventure Notes dragging and BugSack.
+- The mock checks registration, movement target, reanchoring, missing/early
+  OnDragStop, cancellation and input preservation; real mouse events and
+  client rendering still need live verification.
+
+API references:
+- https://warcraft.wiki.gg/wiki/API:Frame_RegisterForDrag
+- https://warcraft.wiki.gg/wiki/Making_draggable_frames
+- https://wowaddons.gg/forever-api/Input
+
+
+### Batch 7c — linked dragging and standalone foreground
+
+Expected combined baseline: 296 Lua tests and 10 Python packaging tests.
+The AC-001 changes above are included in the combined patch. The main
+viewer, Character Exchange and Skills & Training stay on DIALOG; standalone
+Adventure Notes, Character Mail and Settings use FULLSCREEN, one tier
+higher. FULLSCREEN_DIALOG and TOOLTIP are not used for AC windows.
+Raising a viewer or drawer cannot put it above a standalone window.
+Explicitly opening an already-visible standalone window restores its
+layer and raises it without hiding or repositioning it. A skin refresh
+reapplies the six AC-owned shell layers. No child mouse hooks, SetToplevel
+calls, or changes to native game window strata are introduced.
+
+Live acceptance in addition to AC-001:
+
+- With the main viewer and Exchange open, choose Notes > Bookmarks.
+  Move Adventure Notes over each of the linked windows. Its shell and
+  controls must appear entirely above the linked group. Close/reopen,
+  and click Bookmarks again when Notes is already open.
+- Repeat while Skills & Training is open, and after a skin refresh if
+  available. Confirm a linked window opening does not overtake Notes.
+- Open Settings and Character Mail; verify their independent movement,
+  normal controls and foreground behaviour. Opening Settings still hides
+  the viewer as before. Bookmark/notes and mailbox opening do not move
+  the linked group or send mail.
+- Verify native confirmation dialogs, tooltip visibility, the dropdown,
+  merchant shortcut and mail draft controls, plus item drag/drop and
+  no BugSack errors. Repeat with Ellesmere disabled if possible.
+- Offline tests verify the assigned layers, show and repeat-open handlers,
+  skin reapplication, inherited strata in the mock, and unchanged native
+  frame properties. The actual client's render/input order, including
+  other addons and game popups, is not simulated.
+
+API references:
+- https://warcraft.wiki.gg/wiki/Frame_Strata
+- https://warcraft.wiki.gg/wiki/API:Frame_SetFrameStrata
+- https://warcraft.wiki.gg/wiki/API:Frame_Raise

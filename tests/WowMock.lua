@@ -120,10 +120,14 @@ return function(options)
     function methods:SetJustifyV(value) self.justifyV = value end
     function methods:SetWordWrap(value) self.wordWrap = value end
     function methods:SetMovable(value) self.movable = value end
-    function methods:StartMoving() self.moving = true end
+    function methods:RegisterForDrag(...) self.dragButtons = {...} end
+    function methods:StartMoving()
+        assert(self.movable, "StartMoving requires a movable frame")
+        self.moving = true
+    end
     function methods:StopMovingOrSizing() self.moving = false end
     -- Visual calls that are not under test; unknown methods still fail.
-    for _, method in ipairs({ "RegisterForDrag", "SetClampedToScreen",
+    for _, method in ipairs({ "SetClampedToScreen",
         "SetAllPoints", "SetBlendMode", "RegisterForClicks", "SetJustifyH",
         "SetNormalTexture", "SetHighlightTexture" }) do
         methods[method] = function() end
@@ -218,6 +222,7 @@ return function(options)
     env.IsLoggedIn = function() return mock.loggedIn end
     env.C_Timer = { After = function(delay, fn) table.insert(mock.timers, { delay, fn }) end }
     env.print = function(...) table.insert(mock.messages, {...}) end
+    env.IsMouseButtonDown = function(button) return button == "LeftButton" and mock.leftMouseDown or false end
     env.IsShiftKeyDown = function() return mock.shift end
     env.IsControlKeyDown = function() return mock.control end
     env.IsAltKeyDown = function() return mock.alt end
@@ -267,6 +272,16 @@ return function(options)
         if event == "PLAYER_LOGIN" then self.loggedIn = true end
         for _, f in ipairs(self.frames) do
             if f.events[event] then f:Fire("OnEvent", event, ...) end
+        end
+    end
+    function mock:Update()
+        for _, f in ipairs(self.frames) do
+            local visible, parent = true, f
+            while parent do
+                if not parent:IsShown() then visible = false; break end
+                parent = parent.parent
+            end
+            if visible then f:Fire("OnUpdate", 0.016) end
         end
     end
     function mock:Dropdown()

@@ -191,7 +191,7 @@ function AC.MailPanel.Create()
     function api.Toggle()
         if frame:IsShown() then frame:Hide(); return end
         mode, page, confirmation = D.Pending() and "pending" or "outgoing", 1, nil
-        frame:Show(); refresh()
+        AC.Windows.ShowStandalone(frame); refresh()
     end
     api.Refresh = refresh
     E.Subscribe(function() if frame:IsShown() and not D.Busy() then confirmation = nil; refresh() end end)
@@ -216,7 +216,7 @@ function AC.MailPanel.Create()
                 end
                 mode = D.Pending() and "pending" or (#E.List("outgoing", nil, sender) > 0 and "outgoing" or "requests")
                 page, confirmation = 1, nil
-                frame:Show()
+                AC.Windows.ShowStandalone(frame)
             end
         elseif event == "MAIL_CLOSED" then
             frame:Hide()

@@ -113,37 +113,115 @@ function AC.Windows.Create()
     return app
 end
 
--- Use a stable dialog strata for owned windows, and raise only when a
--- window opens. Never hook mouse scripts on child frames: even a decorative
--- inset can become a mouse target and swallow the controls behind it.
--- Avoid SetToplevel and changing strata during a mouse press.
+-- Keep the linked viewer and its drawers below standalone windows.
+-- Raising a shell within the same strata alone did not reliably keep its
+-- background and controls above the linked group in the Forever client.
+-- FULLSCREEN is the next layer above DIALOG; leave FULLSCREEN_DIALOG and
+-- TOOLTIP available to game dialogs and tooltips. Never install mouse
+-- scripts on children or use SetToplevel to implement window focus.
+local VIEWER_STRATA = "DIALOG"
+local STANDALONE_STRATA = "FULLSCREEN"
+
+local function setViewerStrata(app)
+    app.Frame:SetFrameStrata(VIEWER_STRATA)
+    app.Exchange.Frame:SetFrameStrata(VIEWER_STRATA)
+    app.Training.Frame:SetFrameStrata(VIEWER_STRATA)
+end
+
+local function standaloneFrames(app)
+    return { app.Settings.Frame, app.Mail.Frame, app.Notes.Frame }
+end
+
+function AC.Windows.ApplyStrata(app)
+    setViewerStrata(app)
+    for _, frame in ipairs(standaloneFrames(app)) do
+        frame:SetFrameStrata(STANDALONE_STRATA)
+    end
+end
+
+-- An explicit open action must also work when the standalone window is
+-- already visible. Show() alone does not trigger OnShow in that case.
+function AC.Windows.ShowStandalone(frame)
+    if frame:IsShown() then
+        frame:SetFrameStrata(STANDALONE_STRATA)
+        frame:Raise()
+    else
+        frame:Show()
+    end
+end
+
 function AC.Windows.EnableFocus(app)
     local viewer = app.Frame
-    local drawers = { app.Exchange.Frame, app.Training.Frame }
+    AC.Windows.ApplyStrata(app)
 
-    local function setGroupStrata(root)
-        root:SetFrameStrata("DIALOG")
-        if root == viewer then
-            for _, drawer in ipairs(drawers) do
-                drawer:SetFrameStrata("DIALOG")
-            end
-        end
-    end
+    viewer:HookScript("OnShow", function(self)
+        setViewerStrata(app)
+        self:Raise()
+    end)
 
-    for _, root in ipairs({ viewer, app.Settings.Frame, app.Mail.Frame, app.Notes.Frame }) do
-        setGroupStrata(root)
-        root:HookScript("OnShow", function(self)
-            setGroupStrata(self)
+    for _, frame in ipairs(standaloneFrames(app)) do
+        frame:HookScript("OnShow", function(self)
+            self:SetFrameStrata(STANDALONE_STRATA)
             self:Raise()
         end)
     end
 
-    -- A drawer belongs to the viewer group; its opening raises that group,
-    -- not an unrelated window. No change to any mouse/drag scripts.
-    for _, drawer in ipairs(drawers) do
+    -- The linked group can be raised without overtaking standalone windows.
+    for _, drawer in ipairs({ app.Exchange.Frame, app.Training.Frame }) do
         drawer:HookScript("OnShow", function()
-            setGroupStrata(viewer)
+            setViewerStrata(app)
             if viewer:IsShown() then viewer:Raise() end
+        end)
+    end
+end
+
+-- AC-001: the character viewer is the only moving frame in its group.
+-- The two drawers are already anchored to it. Register drag events only
+-- on the three window shells, not on interactive or decorative children.
+function AC.Windows.EnableGroupDragging(app)
+    local viewer = app.Frame
+    local drawers = { app.Exchange, app.Training }
+    local origin
+
+    -- Starting movement on a different frame can lose the initiating
+    -- frame's OnDragStop. Watch the actual left button while dragging.
+    -- This non-interactive frame is hidden the rest of the time.
+    local watcher = CreateFrame("Frame", nil, viewer)
+    watcher:Hide()
+
+    local function finish()
+        if not origin then return end
+        origin = nil
+        watcher:Hide()
+        viewer:StopMovingOrSizing()
+        if viewer:IsShown() then
+            for _, drawer in ipairs(drawers) do
+                if drawer.Frame:IsShown() then drawer.Reanchor() end
+            end
+        end
+    end
+
+    local function start(self)
+        if origin or not viewer:IsShown() or not self:IsShown() then return end
+        origin = self
+        viewer:StartMoving()
+        if origin then watcher:Show() end
+    end
+
+    watcher:SetScript("OnUpdate", function()
+        if not IsMouseButtonDown("LeftButton") then finish() end
+    end)
+
+    for _, frame in ipairs({ viewer, app.Exchange.Frame, app.Training.Frame }) do
+        frame:RegisterForDrag("LeftButton")
+        frame:SetScript("OnDragStart", start)
+        frame:SetScript("OnDragStop", function(self)
+            if origin ~= self then return end
+            if self == viewer or not IsMouseButtonDown("LeftButton") then finish() end
+        end)
+        -- Closing either the source drawer or the viewer must stop moving.
+        frame:HookScript("OnHide", function(self)
+            if self == origin or self == viewer then finish() end
         end)
     end
 end

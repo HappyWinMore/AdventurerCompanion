@@ -57,6 +57,10 @@ function AC.Ellesmere.Register(app)
                 S.SquareIcon(button.icon)
             end
         end
+
+        -- Apply role-specific layers after any skin/shell customization,
+        -- including a skin refresh while AC windows are already visible.
+        AC.Windows.ApplyStrata(app)
     end)
 
     registered = true
