@@ -35,7 +35,7 @@ function AC.Ellesmere.Register(app)
 
         -- All panels are constructed before registration. Keep the same skin
         -- entry and optional helpers as the original viewer/settings windows.
-        for _, panel in ipairs({ app.Exchange, app.Training, app.Mail, app.Notes }) do
+        for _, panel in ipairs({ app.Exchange, app.Training, app.Mail }) do
             shell(panel.Frame, panel.Title)
         end
         if S.Font then

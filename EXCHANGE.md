@@ -2,14 +2,14 @@
 
 Copyright © 2026 HappyWinMore. All rights reserved.
 
-**Batch 3 development checkpoint. Not a public release.** Requires the
-preceding Batch 2 development changes. The new UI and client integrations are
-covered by offline tests but have not yet been verified inside WoW Forever.
+**Batch 7e development checkpoint. Not a public release.** Requires the
+preceding Batch 7d development changes. The unified workspace is covered by
+offline tests; real-client layout and optional skin integration still need testing.
 
 ## Open the panel
 
 Use the existing `/ac` command or launcher to open the character viewer.
-Click the **Exchange** button at its top left, or use `/ac exchange`.
+Click **Notes & Exchange** at its top left, or use `/ac exchange`.
 The side panel opens on the right if there is room, otherwise on the left
 when that fits. On small screens it chooses the side with more space and
 clamps to the screen; an overlap may be unavoidable. Close its own X to
@@ -19,7 +19,9 @@ move the linked pair. The drawer chooses its side again when you release
 the mouse. Buttons, editable fields and item slots retain their own input
 handling (including accepting bag item drops).
 
-The panel has four modes. Item views have a scrolling grid that automatically
+One shared drawer contains **Note editor**, **Display notes**, **Exchange items**
+and **Recipes**. Choose Exchange items for the existing request, outgoing and
+protected item ledger. Item views have a scrolling grid that automatically
 adds a new row if the last row is occupied. Empty cells show a plus sign.
 Select a saved cell to see its details. Shift-click a saved item to link it
 in chat. Hover a cell to see its item information and stock locations.
@@ -111,9 +113,11 @@ automation, attachment code or SendMail call in this batch.
 All copies of the item ID are conservatively protected while any record
 exists, even if the noted protected quantity is smaller than the stack.
 The quantity and quest note are informational, not a physical stack lock.
-The exact warning **Protected Quest Item** is added in red to supported item
-tooltips. The implementation appends a line via the item tooltip API rather
-than rewriting the game title; its final placement is client/skin dependent.
+The exact warning **Protected Quest Item** is appended to supported item
+tooltips. Batch 7e uses a larger warm-coloured warning with a glow-like
+shadow where the client exposes the font region. Saved quest reasons and
+linked note descriptions can appear below it. The pooled font is restored
+when the tooltip clears. Position and appearance depend on the client/skin.
 
 This is an Adventurer Companion safeguard. It does not prevent the player or
 unrelated addons manually selling, disenchanting, deleting, trading, mailing
@@ -121,20 +125,34 @@ or consuming an item. The Batch 4 upgrade/crafting finder and future mail code m
 `AC.Exchange.IsProtected` immediately before acting; unknown/corrupt
 exchange state fails closed for these checks.
 
-## Notes
+## Notes and item explanations
 
-Choose **Notes** and **New note**, or click inside the bordered text field
-labelled Click here to type a note. Type your reminder (up to 500 UTF-8
-bytes) and click **Save note**. Multiline text scrolls; Escape releases
-keyboard focus. Use the Global note/Selected alt option to attach
-optional character context when creating it. Every note is still visible to
-every alt. The author is the logged-in character when created. Select an
-existing note to edit its text; deletion requires two clicks. Unsaved edits
-are local to the panel, not automatically persisted. Closing/reopening
-the same view retains the draft during the session. Save before changing
-tabs, selecting another note, starting a new note, or reloading. If the
-other Notes window has saved a different version, copy your draft and
-reselect the note before saving again; conflicting text is not overwritten.
+Open **Note editor**, select an alt in the main viewer, then choose the default
+Selected character audience (the logged-in character is implicitly Self).
+A note can instead be global or target a class, armour tier or profession.
+Global notes display a green indicator; non-character notes exclude physical
+item inclusions but still accept informative bookmarks.
+
+Enter an optional description/title (up to 100 UTF-8 bytes) and a reminder
+(up to 500 UTF-8 bytes); click **Save note**. Multiline text scrolls; Escape
+releases keyboard focus. **Display notes** separates character, matching
+group and global notes. Search or cycle the audience filter for other notes.
+
+Drop an item into the inclusion grid to stage it; this does not create a
+reservation. Choose **Request item** (Self), **Send to alt** (other selected
+character) or **Protect item**. The existing ledger rules apply. The draft
+can now be linked with **Attach note to item**; the item remains in the
+ledger even if the note link is cancelled. For existing entries, use
+Exchange items, select a record and choose Add item note/Open note. A note
+can link to several records for the same recipient; each record has at most
+one linked note. Use Unlink note to remove only the explanation. Deleting a
+note never removes a reservation or protection; removing a ledger entry
+never removes its note. Quantities are edited in Exchange items.
+
+Unsaved edits stay in the session across page/close/reopen navigation.
+Changing note or explicitly discarding a dirty draft requires confirmation.
+Save before reloading. A stale draft must be reconciled before saving.
+See ADVENTURE.md for bookmarks, recipes and navigation.
 
 ## DataBroker
 
@@ -181,7 +199,11 @@ with schema version 1 and monotonically allocated record IDs. Unknown schema
 versions or malformed records are preserved, editing is disabled, and future
 outgoing safety checks fail closed. Existing AC_DATA and AC_SETTINGS layouts,
 the v0.5.0 development version, artwork and bundled third-party libraries are
-unchanged. No game SavedVariables file is included in the project update.
+unchanged. No game SavedVariables file is included in the project update. Batch 7e
+adds optional title, group audience and noteID links without resetting schema
+1. Back up AC_EXCHANGE with WoW fully closed before upgrading. Restore that
+backup if reverting to older code; previous builds do not understand the
+new group and link fields.
 
 ## Live verification before release
 
@@ -211,9 +233,7 @@ Actual Send remains entirely in the native game window; see MAIL.md.
 
 ### Adventure Notes (Batch 6)
 
-The Notes tab retains all existing text note operations. Bookmarks opens the
-enhanced Adventure Notes window on the selected note. Existing notes gain
-optional validated bookmark lists without a schema reset. The new window
-provides scope, item/recipe/nearby-NPC and location bookmarks, vendor reminder
-status and navigation. See ADVENTURE.md. No automated crafting/purchase or
-mail sending is added.
+Batch 6 introduced actionable bookmarks. Since Batch 7e they live in the
+shared Note editor and Recipes pages. Existing notes and bookmarks retain
+their identities and contents. See ADVENTURE.md. No automated
+crafting/purchase or mail sending is added.

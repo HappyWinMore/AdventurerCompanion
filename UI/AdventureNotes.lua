@@ -3,10 +3,20 @@
 -- All rights reserved.
 local _,AC=...
 AC.AdventureNotes={}
-local E,A,D,R=AC.Exchange,AC.NoteAttachments,AC.Destinations,AC.AdventureRecipes
-local function plain(value) return (tostring(value or ""):gsub("|","||")) end
-local function label(parent,x,y,w,h)
-    local l=parent:CreateFontString(nil,"OVERLAY","GameFontHighlightSmall")
+local E,A,D,R,S=AC.Exchange,AC.NoteAttachments,AC.Destinations,AC.AdventureRecipes,AC.NoteScopes
+local function plain(v) return (tostring(v or ""):gsub("|","||")) end
+local function short(v,n)
+    local s=tostring(v or ""):gsub("[\r\n]+"," ")
+    -- Never split a UTF-8 sequence or a colour/link escape in a list label.
+    if #s>n then
+        local at=n
+        while at>1 and (s:byte(at+1) or 0)>=128 and (s:byte(at+1) or 0)<192 do at=at-1 end
+        s=s:sub(1,at).."…"
+    end
+    return plain(s)
+end
+local function label(parent,x,y,w,h,font)
+    local l=parent:CreateFontString(nil,"OVERLAY",font or "GameFontHighlightSmall")
     l:SetPoint("TOPLEFT",x,y); l:SetWidth(w); l:SetHeight(h); l:SetJustifyH("LEFT")
     l:SetJustifyV("TOP"); l:SetWordWrap(true); return l
 end
@@ -15,110 +25,179 @@ local function button(parent,text,x,y,w,click)
     b:SetSize(w,24); b:SetPoint("TOPLEFT",x,y); b:SetText(text); b:SetScript("OnClick",click)
     return b
 end
+local function input(parent,name,x,y,w,limit)
+    local b=CreateFrame("EditBox",name,parent,"InputBoxTemplate")
+    b:SetPoint("TOPLEFT",x,y); b:SetSize(w,23); b:SetMaxLetters(limit)
+    b:SetAutoFocus(false); b:SetFontObject("GameFontHighlight")
+    b:EnableMouse(true)
+    b:SetScript("OnEscapePressed",function(self) self:ClearFocus() end)
+    return b
+end
 local function allow(b,yes) if yes then b:Enable() else b:Disable() end end
+local function dropdown(parent,name,x,y,w,choices,select)
+    local dd=CreateFrame("Frame",name,parent,"UIDropDownMenuTemplate")
+    dd:SetPoint("TOPLEFT",x,y); UIDropDownMenu_SetWidth(dd,w)
+    UIDropDownMenu_Initialize(dd,function()
+        for _,entry in ipairs(choices()) do
+            local v=entry.value
+            local info=UIDropDownMenu_CreateInfo()
+            info.text=entry.label; info.notCheckable=true
+            info.func=function() select(v) end
+            UIDropDownMenu_AddButton(info)
+        end
+    end)
+    return dd
+end
 
 function AC.AdventureNotes.Create(app)
-    local frame=CreateFrame("Frame","ACAdventureNotesFrame",UIParent,"BasicFrameTemplateWithInset")
-    frame:SetSize(640,545); frame:SetPoint("CENTER"); frame:SetClampedToScreen(true)
-    frame:SetMovable(true); frame:EnableMouse(true); frame:RegisterForDrag("LeftButton")
-    frame:SetScript("OnDragStart",function(self) self:StartMoving() end)
-    frame:SetScript("OnDragStop",function(self) self:StopMovingOrSizing() end)
-    frame:Hide(); tinsert(UISpecialFrames,"ACAdventureNotesFrame")
-    local title=label(frame,15,-7,590,20); title:SetText("Adventure Notes")
-    local status=label(frame,15,-486,610,53); status:SetTextColor(1,0.82,0)
-    local leftTitle=label(frame,15,-63,185,30)
-    local context=label(frame,220,-63,405,30)
-    local scopeText=label(frame,220,-107,405,28)
-    local details=label(frame,220,-167,405,53)
-    local candidateText=label(frame,15,-395,185,34)
-    local searchBox=CreateFrame("EditBox",nil,frame,"InputBoxTemplate")
-    searchBox:SetPoint("TOPLEFT",20,-365); searchBox:SetSize(180,23)
-    searchBox:SetMaxLetters(80); searchBox:SetAutoFocus(false); searchBox:SetFontObject("GameFontHighlight")
-    searchBox:SetScript("OnEscapePressed",function(self) self:ClearFocus() end)
-    local scope,selected,index,candidate=nil,nil,nil,nil
-    local mode,filter,page= "notes","all",1
-    local confirmation
-    local refresh,selectNote
-    local rows,bookmarks,visible={},{},{}
+    local shell=app.Exchange.Frame
+    -- One right-side shell. This page contains three mutually exclusive
+    -- content groups, and has no shell, strata, or independent drag scripts.
+    local frame=CreateFrame("Frame","ACAdventureNotesFrame",shell)
+    frame:SetPoint("TOPLEFT",0,-56); frame:SetSize(520,464); frame:Hide()
+    local function pane(name)
+        local p=CreateFrame("Frame",name,frame); p:SetAllPoints(); p:Hide(); return p
+    end
+    local editor,list,recipes=pane("ACNoteEditView"),pane("ACNoteListView"),pane("ACNoteRecipeView")
+    local status=label(frame,15,-430,490,31)
+    status:SetTextColor(1,.82,0)
     local function message(s) status:SetText(plain(s)) end
-    local scroll,noteBox,noteEditor=AC.NoteEditor.Create(frame,"ACAdventureNotesScroll",385,91)
-    scroll:SetPoint("TOPLEFT",222,-236)
-
-    local itemBox=CreateFrame("EditBox",nil,frame,"InputBoxTemplate")
-    itemBox:SetPoint("TOPLEFT",225,-405); itemBox:SetSize(200,25)
-    itemBox:SetAutoFocus(false); itemBox:SetMaxLetters(500); itemBox:SetFontObject("GameFontHighlight")
-    itemBox:SetScript("OnEscapePressed",function(self) self:ClearFocus() end)
+    local view="notes"
+    local selected,context,audience,scopeType,index,pendingLink,stagedItem
+    local baseline,confirmation
+    local dirtyScope=false
+    local refresh,selectNote,resetDraft,canReplace,save,append
+    local currentKey=AC.Characters.GetCurrentKey
     local function note() return selected and E.Get("notes",selected) end
-    local function selectedAttachment()
-        local n=note()
-        return n and n.attachments and n.attachments[index]
+    local function snapshot(n)
+        return n and {text=n.text,title=n.title,context=n.context,audience=S.Copy(n.audience)} or nil
     end
-    local function changeMode(nextMode)
-        mode,page,candidate,confirmation=nextMode,1,nil,nil; searchBox:SetText(""); refresh(false)
+    local function heading(n) return n and E.NoteLabel(n) or "" end
+    local function ownCaption(key)
+        if not key then return "Select a character" end
+        return key..(key==currentKey() and " (Self)" or "")
     end
-    local function newDraft()
-        selected,index,confirmation=nil,nil,nil
-        noteEditor.Reset("")
-        refresh(false)
+
+    local identity=label(editor,15,-7,370,21,"GameFontNormal")
+    local titleLabel=label(editor,15,-67,75,20); titleLabel:SetText("Description")
+    local titleBox=input(editor,"ACNoteTitle",99,-62,402,100)
+    local scroll,noteBox,noteEditor=AC.NoteEditor.Create(editor,"ACAdventureNotesScroll",468,98)
+    scroll:SetPoint("TOPLEFT",17,-145)
+    local green=label(editor,380,-35,125,20); green:SetTextColor(.2,1,.45);green:SetText("● All characters")
+    local function scopeLabel()
+        if scopeType=="character" then return "Character: "..(context or "select alt") end
+        if scopeType=="global" then return "Global note" end
+        return ({class="Class",armor="Armour proficiency",profession="Profession"})[scopeType] or ""
     end
-    button(frame,"New note",15,-30,90,function() mode="notes"; newDraft(); noteBox:SetFocus() end)
-    local filterBtn=button(frame,"All notes",110,-30,110,function()
-        filter=filter=="all" and "current" or filter=="current" and "selected"
-            or filter=="selected" and "currentRecipe" or filter=="currentRecipe" and "selectedRecipe" or "all"
-        mode,page,candidate="notes",1,nil; refresh(false)
+    local audienceDD,groupDD
+    local function chooseScope(kind)
+        if stagedItem or pendingLink or (selected and #E.LinkedItems(selected)>0) then
+            if kind~="character" then message("Unlink item records before changing audience."); return end
+        end
+        scopeType=kind; dirtyScope=true; confirmation=nil
+        if kind=="character" then
+            context=context or (note() and note().context) or app.GetSelectedKey()
+            audience=nil
+        elseif kind=="global" then context,audience=nil,nil
+        else context=nil; audience={kind=kind,value=S.Groups[kind][1]} end
+        refresh()
+    end
+    audienceDD=dropdown(editor,"ACNoteAudience",0,-27,205,function()
+        return {{label="Selected character",value="character"},{label="Global note",value="global"},
+            {label="Class specific",value="class"},{label="Armour proficiency",value="armor"},
+            {label="Profession",value="profession"}}
+    end,chooseScope)
+    groupDD=dropdown(editor,"ACNoteGroup",229,-27,230,function()
+        local out={}
+        if scopeType=="character" then
+            local keys={}
+            for key in pairs(AC.Syndicator.GetCharacters()) do keys[#keys+1]=key end
+            table.sort(keys)
+            for _,key in ipairs(keys) do out[#out+1]={label=ownCaption(key),value=key} end
+        elseif S.Groups[scopeType] then
+            for _,v in ipairs(S.Groups[scopeType]) do out[#out+1]={label=S.Label({kind=scopeType,value=v}),value=v} end
+        end
+        return out
+    end,function(v)
+        if scopeType=="character" then
+            if (stagedItem and context~=v) or (pendingLink and pendingLink.recipient~=v) or (#E.LinkedItems(selected)>0 and context~=v) then
+                message("Unlink item records before choosing a different character."); return
+            end
+            context=v
+        else audience={kind=scopeType,value=v} end
+        dirtyScope=true; confirmation=nil; refresh()
     end)
-    button(frame,"Learned recipes",225,-30,125,function() changeMode("recipe") end)
-    button(frame,"Vendor recipes",355,-30,130,function() changeMode("vendor") end)
-    button(frame,"Refresh",490,-30,135,function() confirmation=nil; refresh(false) end)
-    local function adjustScope(delta)
-        local keys={false}
-        for key in pairs(AC.Syndicator.GetCharacters()) do if type(key)=="string" then keys[#keys+1]=key end end
-        table.sort(keys,function(a,b) if not a then return b~=false elseif not b then return false end return a<b end)
-        local at=1
-        for i,k in ipairs(keys) do if (k or nil)==scope then at=i; break end end
-        scope=keys[(at-1+delta)%#keys+1] or nil
-        confirmation=nil; refresh(false)
+    local function isDirty()
+        return noteEditor.IsDirty() or (titleBox:GetText() or "")~=(baseline and baseline.title or "")
+            or dirtyScope or pendingLink~=nil or stagedItem~=nil
     end
-    button(frame,"< Alt",220,-84,72,function() adjustScope(-1) end)
-    button(frame,"Alt >",297,-84,72,function() adjustScope(1) end)
-    button(frame,"Assign scope",374,-84,115,function()
-        if not note() then message("Save the note first; scope is used when creating it."); return end
-        local ok,err=E.SetNoteContext(selected,scope); refresh(false); message(ok and "Note scope saved." or err)
+    local function clearFocus()
+        noteBox:ClearFocus(); titleBox:ClearFocus()
+    end
+    canReplace=function(token)
+        if not isDirty() then confirmation=nil; return true end
+        if confirmation==token then confirmation=nil; return true end
+        confirmation=token
+        message("Unsaved draft. Save first, or click the same action again to discard it.")
+        return false
+    end
+    local new=button(editor,"New note",397,-3,108,function()
+        if not canReplace("new") then return end
+        resetDraft(app.GetSelectedKey()); noteBox:SetFocus()
     end)
-    button(frame,"All alts",494,-84,130,function() scope=nil; refresh(false) end)
+    local function reset(n,key)
+        selected=n and n.id or nil; index=nil; pendingLink=nil; stagedItem=nil; confirmation=nil
+        baseline=snapshot(n)
+        context=n and n.context or (not n and key or nil)
+        audience=n and S.Copy(n.audience) or nil
+        scopeType=context and "character" or audience and audience.kind or (n and "global" or "character")
+        dirtyScope=false
+        titleBox:SetText(n and n.title or "")
+        noteEditor.Reset(n and n.text or "")
+    end
+    resetDraft=function(key) reset(nil,key); refresh() end
+    selectNote=function(n)
+        reset(n); refresh()
+    end
     local function activate(a,control)
         if a.kind=="location" then
-            local provider,why=AC.Navigation.Go(a.destination); message((provider and provider..": " or "")..why)
-        elseif a.kind=="recipe" then
-            local _,why=R.Open(a); message(why)
-        else
-            if IsShiftKeyDown and IsShiftKeyDown() and ChatEdit_InsertLink then ChatEdit_InsertLink(a.itemLink)
-            else GameTooltip:SetOwner(control,"ANCHOR_RIGHT"); GameTooltip:SetHyperlink(a.itemLink); GameTooltip:Show() end
-        end
+            local provider,why=AC.Navigation.Go(a.destination); message((provider and provider..": " or "")..(why or ""))
+        elseif a.kind=="recipe" then local _,why=R.Open(a); message(why)
+        elseif IsShiftKeyDown and IsShiftKeyDown() and ChatEdit_InsertLink then ChatEdit_InsertLink(a.itemLink)
+        else GameTooltip:SetOwner(control,"ANCHOR_RIGHT"); GameTooltip:SetHyperlink(a.itemLink); GameTooltip:Show() end
+    end
+    local function capture(nearby)
+        local p,why=D.Capture(nearby)
+        if not p then message(why); return end
+        append({kind="location",name=(nearby and "Near "..p.name or p.name),destination=p})
+    end
+    button(editor,"Mark my location",15,-89,157,function() capture(false) end)
+    button(editor,"Mark near NPC",177,-89,157,function() capture(true) end)
+    button(editor,"Cancel route",339,-89,166,function()
+        message(AC.Navigation.Cancel() and "AC route released; native pins can be cleared on the map." or "Could not release AC route.")
+    end)
+    local bookmarks={}
+    local function part()
+        local n=note(); return n and n.attachments and n.attachments[index]
     end
     for i=1,A.MAX do
-        local b=button(frame,"",220+(i-1)*67,-137,64,function() end)
-        b:SetScript("OnClick",function(self,mouse)
-            local n=note()
-            local a=n and n.attachments and n.attachments[i]
-            if not a then return end
-            index,confirmation=i,nil; refresh(false)
-            -- Right-click selects only (for remove/state/navigation controls).
-            if mouse~="RightButton" then activate(a,self) end
-        end)
+        local b=button(editor,"",15+(i-1)*82,-117,79,function() end)
         b:RegisterForClicks("LeftButtonUp","RightButtonUp")
-        b.icon=b:CreateTexture(nil,"ARTWORK")
-        b.icon:SetSize(14,14); b.icon:SetPoint("TOPLEFT",2,-4)
-        b:SetScript("OnEnter",function(self)
+        b:SetScript("OnClick",function(self,mouse)
             local n=note(); local a=n and n.attachments and n.attachments[i]
             if not a then return end
+            index=i; confirmation=nil; refresh()
+            if mouse~="RightButton" then activate(a,self) end
+        end)
+        b:SetScript("OnEnter",function(self)
+            local n=note(); local a=n and n.attachments and n.attachments[i]; if not a then return end
             GameTooltip:SetOwner(self,"ANCHOR_RIGHT")
-            if a.kind=="vendor" or a.kind=="item" then GameTooltip:SetHyperlink(a.itemLink)
-            else GameTooltip:SetText(a.name) end
+            if a.itemLink then GameTooltip:SetHyperlink(a.itemLink) else GameTooltip:SetText(plain(a.name)) end
             if a.destination then GameTooltip:AddLine(D.Describe(a.destination),1,1,1,true) end
             if a.discoveredBy then GameTooltip:AddLine("Saved by "..plain(a.discoveredBy),1,1,1,true) end
+            if a.kind=="recipe" or a.kind=="vendor" then GameTooltip:AddLine(plain(a.profession),1,1,1,true) end
             if a.kind=="vendor" then
-                GameTooltip:AddLine("Profession: "..plain(a.profession).."; learned state unknown",1,1,1,true)
+                GameTooltip:AddLine("Reminder: "..a.state.." | learned state unknown",1,.82,0,true)
                 if a.price then GameTooltip:AddLine("Last observed price: "..a.price.." copper",1,1,1,true) end
                 if a.stock then GameTooltip:AddLine("Last observed stock: "..(a.stock==-1 and "unlimited" or a.stock),1,1,1,true) end
                 if a.pack then GameTooltip:AddLine("Last observed pack size: "..a.pack,1,1,1,true) end
@@ -127,242 +206,412 @@ function AC.AdventureNotes.Create(app)
                     if stamp then GameTooltip:AddLine("Observed: "..plain(stamp),1,1,1,true) end
                 end
             end
-            GameTooltip:AddLine("Right-click selects bookmark without opening.",1,.82,0,true)
-            GameTooltip:Show()
+            GameTooltip:AddLine("Right-click selects without opening.",1,.82,0,true); GameTooltip:Show()
         end)
         b:SetScript("OnLeave",function() GameTooltip:Hide() end)
         bookmarks[i]=b
     end
-    local route=button(frame,"Navigate",220,-207,93,function()
-        local a=selectedAttachment(); if not a or not a.destination then return end
-        local provider,why=AC.Navigation.Go(a.destination); message((provider and provider..": " or "")..why)
+    local saveButton=button(editor,"Save note",15,-250,154,function() save() end)
+    button(editor,"Discard draft",174,-250,154,function()
+        if not canReplace("discard") then return end
+        reset(note(),app.GetSelectedKey()); refresh(); message("Draft discarded.")
     end)
-    local removeAttachment=button(frame,"Remove mark",318,-207,110,function()
-        local a=selectedAttachment(); if not a then return end
-        if confirmation~=a then confirmation=a; message("Click Remove mark again to remove only this bookmark."); return end
-        local n=note(); confirmation=nil
-        local ok,err=E.RemoveNoteAttachment(n.id,index,a); index=nil
-        refresh(false); message(ok and "Bookmark removed." or err)
-    end)
-    local stateBtn=button(frame,"Complete",433,-207,95,function()
-        local a=selectedAttachment()
-        if not a or a.kind~="vendor" then return end
-        local state=a.state=="outstanding" and "completed" or "outstanding"
-        local ok,err=E.SetVendorState(selected,index,a,state); refresh(false); message(ok and "Reminder "..state.."." or err)
-    end)
-    local dismiss=button(frame,"Dismiss",533,-207,91,function()
-        local a=selectedAttachment()
-        if not a or a.kind~="vendor" then return end
-        local ok,err=E.SetVendorState(selected,index,a,"dismissed"); refresh(false); message(ok and "Reminder dismissed." or err)
-    end)
-    button(frame,"Save note",220,-333,110,function()
-        local text=noteBox:GetText()
-        local ok,err
-        local n=note()
-        if n then
-            if not noteEditor.CanSave(n.text) then
-                message("Note changed in the other window. Copy your draft, then select the note again.")
-                return
-            end
-            ok,err=E.EditNote(selected,text)
-        else ok,err=E.AddNote(text,scope) end
-        if ok then selected=ok.id; index=nil; noteEditor.Reset(ok.text); noteBox:ClearFocus() end
-        refresh(false); message(ok and "Note saved." or err)
-    end)
-    button(frame,"Delete note",335,-333,112,function()
+    local delete=button(editor,"Delete note",333,-250,172,function()
+        if stagedItem then stagedItem=nil; refresh(); message("Staged item cleared; draft retained."); return end
+        if pendingLink then pendingLink=nil; refresh(); message("Pending link removed; draft and item record retained."); return end
         local n=note(); if not n then return end
-        if confirmation~=n then confirmation=n; message("Click Delete note again to delete the note and its bookmarks."); return end
-        confirmation=nil
+        if confirmation~="delete:"..n.id then confirmation="delete:"..n.id; message("Click Delete note again. Item records and protection remain."); return end
         local ok,err=E.Remove("notes",n.id)
-        if ok then newDraft() end
-        refresh(false); message(ok and "Note deleted." or err)
+        if ok then resetDraft(app.GetSelectedKey()) end
+        message(ok and "Note deleted; linked item records retained." or err)
     end)
-
-    local function append(a,why)
-        if not a then message(why); return end
-        local n=note()
-        local ok,err
-        if n then
-            if scope~=n.context then message("Assign the chosen scope first, or save as a new note."); return end
-            ok,err=E.AddNoteAttachment(n.id,a)
-        else
-            local text=noteBox:GetText()
-            if type(text)~="string" or not text:match("%S") then text=a.name end
-            ok,err=E.AddNote(text,scope,a)
+    local route=button(editor,"Navigate",15,-280,116,function()
+        local a=part(); if a and a.destination then
+            local provider,why=AC.Navigation.Go(a.destination); message((provider and provider..": " or "")..(why or ""))
         end
-        if ok then selected=ok.id; index=#(ok.attachments or {}); if not n then noteEditor.Reset(ok.text) end; scope=ok.context end
-        confirmation=nil; refresh(false); message(ok and "Bookmark saved." or err)
-    end
-    local function capture(nearby)
-        local p,why=D.Capture(nearby)
-        if not p then message(why); return end
-        append({kind="location",name=(nearby and "Near "..p.name or p.name),destination=p})
-    end
-    button(frame,"Mark my location",220,-366,140,function() capture(false) end)
-    button(frame,"Mark near NPC",365,-366,140,function() capture(true) end)
-    button(frame,"Cancel route",510,-366,114,function()
-        message(AC.Navigation.Cancel() and "AC route released; native pins can be cleared on the map." or "Could not release AC route.")
     end)
-    button(frame,"Recipe item",430,-405,95,function()
+    local removeMark=button(editor,"Remove mark",136,-280,120,function()
+        local a=part(); if not a then return end
+        if confirmation~=a then confirmation=a; message("Click Remove mark again to remove only this bookmark."); return end
+        local ok,err=E.RemoveNoteAttachment(selected,index,a); index,confirmation=nil,nil; refresh(); message(ok and "Bookmark removed." or err)
+    end)
+    local complete=button(editor,"Complete",261,-280,120,function()
+        local a=part(); if not a or a.kind~="vendor" then return end
+        local state=a.state=="outstanding" and "completed" or "outstanding"
+        local ok,err=E.SetVendorState(selected,index,a,state); refresh(); message(ok and "Reminder "..state.."." or err)
+    end)
+    local dismiss=button(editor,"Dismiss",386,-280,119,function()
+        local a=part(); if not a or a.kind~="vendor" then return end
+        local ok,err=E.SetVendorState(selected,index,a,"dismissed"); refresh(); message(ok and "Reminder dismissed." or err)
+    end)
+    local itemLabel=label(editor,15,-314,74,20); itemLabel:SetText("ID / link")
+    local itemBox=input(editor,"ACNoteBookmarkItem",90,-309,183,500)
+    button(editor,"Recipe item",279,-309,112,function()
         local a,why=R.RecipeItem(itemBox:GetText())
-        if a then
-            a.destination=D.Capture(true)
-            a.observed=time()
-        end
+        if a then a.destination=D.Capture(true); a.observed=time() end
         append(a,why)
     end)
-    button(frame,"Item",530,-405,94,function()
+    button(editor,"Item link",396,-309,109,function()
         local item=AC.Items.Identity(itemBox:GetText())
         if not item then message("Enter a valid item ID or link."); return end
-        item.kind,item.name="item",AC.Items.Name(item)
-        append(item)
+        item.kind,item.name="item",AC.Items.Name(item); append(item)
     end)
-    local help=label(frame,220,-435,405,47)
-    help:SetText("Item ID/link: use Recipe item for a manual vendor reminder. Choose an alt or all alts. Near NPC records your location, not exact NPC coordinates.")
+    local inclusions=CreateFrame("Frame",nil,editor)
+    inclusions:SetPoint("TOPLEFT",0,-337); inclusions:SetSize(520,89)
+    local inclusionText=label(inclusions,15,0,285,18,"GameFontNormal")
+    local suggest=button(inclusions,"Suggest from bags",326,-1,179,function()
+        if pendingLink or stagedItem then message("Finish or clear the pending item first.");return end
+        if context~=app.GetSelectedKey() or context==currentKey() then message("Select the recipient alt in the viewer first.");return end
+        app.Exchange.OpenItems("outgoing",nil,true)
+    end)
+    suggest:SetSize(179,19)
+    local itemSlots,linked={},{}
+    local itemPage=1
+    local function stage()
+        if scopeType~="character" or not context then message("Select a character audience first."); return end
+        if stagedItem or pendingLink then message("Finish or clear the pending item first."); return end
+        local item,why=AC.Items.TakeCursor()
+        if not item then message(why);return end
+        stagedItem=item
+        itemPage=math.max(1,math.ceil((#E.LinkedItems(selected)+1)/8))
+        refresh(); message("Choose Request, Send or Protect for this item. Nothing has been queued yet.")
+    end
     for i=1,8 do
-        local b=button(frame,"",15,-94-(i-1)*29,185,function() end)
-        b:SetScript("OnClick",function()
-            local value=visible[i]
-            if not value then return end
-            confirmation=nil
-            if mode=="notes" then selectNote(value)
-            else candidate=value; refresh(false) end
+        local b=CreateFrame("Button",nil,inclusions)
+        b:SetSize(36,36); b:SetPoint("TOPLEFT",58+(i-1)*43,-19)
+        local bg=b:CreateTexture(nil,"BACKGROUND"); bg:SetAllPoints(); bg:SetColorTexture(.12,.10,.08,1)
+        b.icon=b:CreateTexture(nil,"ARTWORK"); b.icon:SetPoint("TOPLEFT",2,-2); b.icon:SetPoint("BOTTOMRIGHT",-2,2)
+        b.mark=b:CreateFontString(nil,"OVERLAY","GameFontHighlightSmall"); b.mark:SetPoint("BOTTOMRIGHT",-2,2)
+        b:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square","ADD")
+        b:SetScript("OnClick",function(self)
+            local entry=self.entry
+            if entry and entry.staged then message("Choose a purpose below, or clear the staged item.")
+            elseif entry then app.Exchange.OpenItems(entry.kind,entry.record.id)
+            elseif GetCursorInfo and GetCursorInfo()=="item" then stage()
+            else message("Drop an item here, or choose a purpose to browse existing records.") end
+        end)
+        b:SetScript("OnReceiveDrag",function(self)
+            if self.entry then message("Use an empty slot.") else stage() end
         end)
         b:SetScript("OnEnter",function(self)
-            local value=visible[i]; if not value then return end
             GameTooltip:SetOwner(self,"ANCHOR_RIGHT")
-            if mode=="vendor" then GameTooltip:SetHyperlink(value.itemLink)
-            else GameTooltip:SetText(plain(mode=="notes" and value.text or value.name)) end
+            if self.entry then
+                GameTooltip:SetHyperlink(self.entry.record.itemLink)
+                GameTooltip:AddLine(self.entry.staged and "Staged only — choose item purpose" or ("Linked "..self.entry.kind.." record — click to inspect"),1,.82,0,true)
+            else GameTooltip:SetText("Drop an item here, then choose a purpose") end
             GameTooltip:Show()
         end)
         b:SetScript("OnLeave",function() GameTooltip:Hide() end)
-        rows[i]=b
+        itemSlots[i]=b
     end
-    local prev=button(frame,"< Page",15,-330,90,function() page=math.max(1,page-1); refresh(false) end)
-    local nextp=button(frame,"Page >",110,-330,90,function() page=page+1; refresh(false) end)
-    local function saveCandidate(asNew)
-        if not candidate then message("Select a recipe first."); return end
-        local a,err
-        if mode=="vendor" then a,err=R.VendorBookmark(candidate.index,candidate.itemKey)
-        elseif mode=="recipe" then a,err=R.Bookmark(candidate.recipeID) end
-        if not a then message(err or "Recipe no longer available."); return end
-        if asNew then
-            local n,why=E.AddNote((a.kind=="vendor" and "Buy " or "Recipe: ")..a.name,scope,a)
-            if n then mode,page,candidate="notes",1,nil; selectNote(n); message("Recipe note saved.")
-            else message(why) end
-        else append(a) end
+    local itemPrev=button(inclusions,"<",15,-24,34,function() itemPage=math.max(1,itemPage-1); refresh() end)
+    local itemNext=button(inclusions,">",410,-24,34,function() itemPage=itemPage+1; refresh() end)
+    local function chooseItem(kind)
+        if not context or scopeType~="character" then message("Choose a character audience first."); return end
+        if pendingLink then message("Save or cancel the pending item link first.");return end
+        local current=currentKey()
+        if kind=="requests" and current~=context then message("Requests are created on the logged-in character. Select Self.");return end
+        if kind=="outgoing" and (current==context or context~=app.GetSelectedKey()) then message("Select the different recipient alt in the viewer first.");return end
+        if not stagedItem then
+            if kind=="protected" and context~=app.GetSelectedKey() then message("Select the note's character in the viewer first.");return end
+            app.Exchange.OpenItems(kind,nil,true);return
+        end
+        local item=stagedItem
+        local record,why
+        -- Link an existing matching record rather than silently incrementing
+        -- its quantity. Changes to quantities still belong to the ledger.
+        for _,r in ipairs(E.List(kind,context,kind=="outgoing" and current or nil)) do
+            if r.itemID==item.itemID and (kind~="outgoing" or r.itemKey==item.itemKey) then record=r;break end
+        end
+        if record and record.noteID and record.noteID~=selected then message("Item already has a note. Open it in Exchange items.");return end
+        if not record then
+            if kind=="requests" then record,why=E.AddRequest(item,1)
+            elseif kind=="outgoing" then record,why=E.AddOutgoing(context,item,1)
+            else record,why=E.AddProtection(context,item,1) end
+        end
+        if not record then message(why or "Could not record item.");return end
+        stagedItem=nil
+        pendingLink={kind=kind,id=record.id,recipient=record.recipient}
+        refresh(); message("Item recorded. Save its explanation with Attach note to item, or cancel the link.")
     end
-    local createRecipe=button(frame,"Save as new note",15,-431,185,function() saveCandidate(true) end)
-    local addRecipe=button(frame,"Add to selected note",15,-458,185,function() saveCandidate(false) end)
+    local requestButton=button(inclusions,"Request item",15,-61,158,function() chooseItem("requests") end)
+    local sendButton=button(inclusions,"Send to alt",178,-61,158,function() chooseItem("outgoing") end)
+    button(inclusions,"Protect item",341,-61,164,function() chooseItem("protected") end)
 
-    selectNote=function(n)
-        selected,index,scope,confirmation=n.id,nil,n.context,nil
-        noteEditor.Reset(n.text); refresh(false)
-    end
-    refresh=function(resetText)
-        local n=note()
-        if selected and not n then selected,index=nil,nil end
-        noteEditor.Sync(n and n.text or "")
-        local lists,why={},nil
-        if mode=="vendor" then lists,why=R.MerchantItems()
-        elseif mode=="recipe" then lists,why=R.Known()
-        else
-            local currentFilter=filter=="current" or filter=="currentRecipe"
-            local selectedFilter=filter=="selected" or filter=="selectedRecipe"
-            local key=currentFilter and AC.Characters.GetCurrentKey() or selectedFilter and app.GetSelectedKey()
-            local recipeOnly=filter=="currentRecipe" or filter=="selectedRecipe"
-            for _,r in ipairs(E.List("notes")) do
-                local hasRecipe=false
-                for _,part in ipairs(r.attachments or {}) do
-                    if part.kind=="recipe" or (part.kind=="vendor" and part.state=="outstanding") then hasRecipe=true; break end
-                end
-                if (filter=="all" or not r.context or (key and r.context==key)) and (not recipeOnly or hasRecipe) then
-                    lists[#lists+1]=r
-                end
-            end
-        end
-        local query=(searchBox:GetText() or ""):lower():match("^%s*(.-)%s*$")
-        if query and query~="" then
-            local matching={}
-            for _,value in ipairs(lists) do
-                local text=mode=="notes" and value.text or value.name
-                if type(text)=="string" and text:lower():find(query,1,true) then matching[#matching+1]=value end
-            end
-            lists=matching
-        end
-        local pages=math.max(1,math.ceil(#lists/8)); page=math.min(page,pages)
-        leftTitle:SetText((mode=="notes" and "Notes" or mode=="recipe" and "Learned recipes" or "Vendor recipe items").." | "..page.."/"..pages)
-        filterBtn:SetText(({all="All notes",current="My alt notes",selected="Selected alt",currentRecipe="My recipes",selectedRecipe="Alt recipes"})[filter])
-        context:SetText(n and ("By: "..plain(n.author).." | For: "..plain(n.context or "All alts")) or "New note")
-        scopeText:SetText("Assign to: "..plain(scope or "All alts")..(candidate and mode=="vendor" and scope and (" — "..plain(R.Suggest(candidate,scope))) or ""))
-        local a=selectedAttachment()
-        details:SetText(a and (plain(a.name)..(a.kind=="vendor" and (" ["..a.state.."] | "..plain(a.profession)) or "")
-            ..(a.destination and ("\n"..plain(D.Describe(a.destination))) or a.kind=="recipe" and ("\n"..plain(a.profession)) or "")) or "Select a bookmark; right-click selects without opening.")
-        for i,b in ipairs(bookmarks) do
-            local part=n and n.attachments and n.attachments[i]
-            if part then
-                local name=part.kind=="location" and (part.destination.method=="nearby" and "NPC" or "Map")
-                    or part.kind=="vendor" and "Vendor" or part.kind=="recipe" and "Recipe" or "Item"
-                local texture=part.icon or ((part.kind=="vendor" or part.kind=="item") and AC.Items.Icon(part))
-                    or (part.kind=="location" and "Interface\\Icons\\INV_Misc_Map_01") or "Interface\\Icons\\INV_Misc_Note_01"
-                b.icon:SetTexture(texture)
-                b:SetText((i==index and "*" or "")..name); b:Show()
-            else b:Hide() end
-        end
-        allow(route,a and a.destination); allow(removeAttachment,a); allow(stateBtn,a and a.kind=="vendor")
-        stateBtn:SetText(a and a.kind=="vendor" and a.state~="outstanding" and "Reopen" or "Complete")
-        allow(dismiss,a and a.kind=="vendor" and a.state~="dismissed")
-        visible={}
-        for i,b in ipairs(rows) do
-            local value=lists[(page-1)*8+i]; visible[i]=value
-            local caption
-            if value then
-                if mode=="notes" then
-                    local count=0
-                    for _,part in ipairs(value.attachments or {}) do if part.kind=="vendor" and part.state=="outstanding" then count=count+1 end end
-                    caption=(value.id==selected and "* " or "")..(count>0 and ("["..count.."] ") or "")..plain(value.text):sub(1,27):gsub("[\r\n]"," ")
-                else caption=(candidate and (mode=="vendor" and value.index==candidate.index or mode=="recipe" and value.recipeID==candidate.recipeID) and "* " or "")..plain(value.name):sub(1,28) end
-                b:SetText(caption); b:Show()
-            else b:Hide() end
-        end
-        allow(prev,page>1); allow(nextp,page<pages)
-        if mode=="notes" then candidateText:SetText("[".."number] = outstanding vendor reminders"); createRecipe:Hide(); addRecipe:Hide()
-        else
-            candidateText:SetText(candidate and plain(candidate.name) or plain(why or "Choose a recipe."))
-            createRecipe:Show(); addRecipe:Show(); allow(createRecipe,candidate); allow(addRecipe,candidate and n and scope==n.context)
-        end
-        if resetText and n then noteEditor.Reset(n.text) end
-    end
-    searchBox:SetScript("OnTextChanged",function() page,candidate,confirmation=1,nil,nil; if frame:IsShown() then refresh(false) end end)
-    searchBox:SetScript("OnEnterPressed",function(self) self:ClearFocus() end)
-    searchBox:SetScript("OnEnter",function(self)
-        GameTooltip:SetOwner(self,"ANCHOR_RIGHT"); GameTooltip:SetText("Filter notes or recipes by name/text"); GameTooltip:Show()
+    -- List page: the selected character, matching group notes, global notes.
+    -- All-notes and recipe-only filters keep old account-wide access.
+    local listKey=label(list,15,-8,490,23,"GameFontNormal")
+    local search=input(list,"ACNoteSearch",19,-34,245,100)
+    local filter="selected"
+    local filterBtn=button(list,"Selected character",274,-34,231,function()
+        filter=({selected="all",all="current",current="selectedRecipe",selectedRecipe="currentRecipe",currentRecipe="selected"})[filter]
+        refresh()
     end)
-    searchBox:SetScript("OnLeave",function() GameTooltip:Hide() end)
-    local function open(noteID,vendor)
+    local sections={}
+    local blockHeights={character=118,group=100,global=89}
+    local blockYs={character=-76,group=-216,global=-337}
+    for _,kind in ipairs({"character","group","global"}) do
+        local h=label(list,15,blockYs[kind]+19,490,18,"GameFontNormal")
+        h:SetTextColor(kind=="global" and .3 or 1,kind=="global" and .9 or .82,kind=="global" and .5 or .2)
+        local sc=CreateFrame("ScrollFrame","ACNoteList_"..kind,list,"UIPanelScrollFrameTemplate")
+        sc:SetPoint("TOPLEFT",15,blockYs[kind]); sc:SetSize(468,blockHeights[kind])
+        local content=CreateFrame("Frame",nil,sc); content:SetSize(468,blockHeights[kind]); sc:SetScrollChild(content)
+        sections[kind]={heading=h,scroll=sc,content=content,rows={},height=blockHeights[kind]}
+    end
+    local function includesRecipe(n)
+        for _,a in ipairs(n.attachments or {}) do
+            if a.kind=="recipe" or (a.kind=="vendor" and a.state=="outstanding") then return true end
+        end
+        return false
+    end
+    local function drawList()
+        local key=(filter=="current" or filter=="currentRecipe") and currentKey() or app.GetSelectedKey()
+        local all=filter=="all"; local only=filter=="currentRecipe" or filter=="selectedRecipe"
+        listKey:SetText(all and "All account notes" or "Notes for "..plain(ownCaption(key)))
+        filterBtn:SetText(({selected="Selected character",all="All notes",current="My notes",selectedRecipe="Alt recipe notes",currentRecipe="My recipe notes"})[filter])
+        local query=(search:GetText() or ""):lower()
+        local groups={character={},group={},global={}}
+        for _,n in ipairs(E.List("notes")) do
+            local section=S.Section(n,key,all)
+            if section and (not only or includesRecipe(n)) and (query=="" or (heading(n).." "..n.text):lower():find(query,1,true)) then
+                groups[section][#groups[section]+1]=n
+            end
+        end
+        for kind,group in pairs(groups) do
+            local section=sections[kind]
+            local labelText=({character="Character notes",group="Group notes",global="Global notes"})[kind]
+            section.heading:SetText(labelText.." ("..#group..")")
+            table.sort(group,function(a,b) local x,y=a.updated or 0,b.updated or 0; return x==y and a.id>b.id or x>y end)
+            for i,n in ipairs(group) do
+                local b=section.rows[i]
+                if not b then
+                    b=button(section.content,"",0,-(i-1)*26,465,function() end)
+                    section.rows[i]=b
+                    b:SetScript("OnClick",function(self)
+                        local r=self.record
+                        if not r then return end
+                        if selected~=r.id then
+                            if not canReplace("select:"..r.id) then return end
+                            selectNote(r)
+                        elseif baseline and (r.text~=baseline.text or r.title~=baseline.title or r.context~=baseline.context or not S.Equal(r.audience,baseline.audience)) then
+                            if not canReplace("select:"..r.id) then return end
+                            selectNote(r)
+                        end
+                        app.Exchange.OpenPage("notes")
+                    end)
+                    b:SetScript("OnEnter",function(self)
+                        local r=self.record;if not r then return end
+                        GameTooltip:SetOwner(self,"ANCHOR_RIGHT")
+                        GameTooltip:SetText(plain(heading(r)))
+                        GameTooltip:AddLine("By: "..plain(r.author).." | For: "..plain(r.context or S.Label(r.audience)),1,.82,0,true)
+                        GameTooltip:AddLine(plain(r.text),1,1,1,true); GameTooltip:Show()
+                    end)
+                    b:SetScript("OnLeave",function() GameTooltip:Hide() end)
+                end
+                b.record=n
+                local prefix=kind=="group" and S.Label(n.audience) or (all and kind=="character" and n.context)
+                b:SetText((prefix and short(prefix,26)..": " or "")..short(heading(n),64)); b:Show()
+            end
+            for i=#group+1,#section.rows do section.rows[i].record=nil; section.rows[i]:Hide() end
+            section.content:SetHeight(math.max(section.height,#group*26))
+            section.scroll:SetVerticalScroll(math.min(section.scroll:GetVerticalScroll(),section.scroll:GetVerticalScrollRange()))
+        end
+    end
+    search:SetScript("OnTextChanged",function() if view=="list" then drawList() end end)
+    search:SetScript("OnEnterPressed",function(self) self:ClearFocus() end)
+
+    -- Retain the original live learned/merchant recipe browser while a
+    -- fuller data catalogue is deferred to 7g. Switching views keeps draft.
+    local recipeMode,recipePage,candidate="recipe",1,nil
+    local recipeTitle=label(recipes,15,-7,490,22,"GameFontNormal")
+    local recipeSearch=input(recipes,"ACRecipeSearch",19,-38,199,100)
+    local learned=button(recipes,"Learned recipes",224,-38,135,function() recipeMode="recipe"; candidate=nil; recipePage=1; refresh() end)
+    local vendor=button(recipes,"Vendor recipes",364,-38,141,function() recipeMode="vendor"; candidate=nil; recipePage=1; refresh() end)
+    local recipeScope=label(recipes,15,-67,490,30)
+    local recipeRows,recipeVisible={},{}
+    for i=1,8 do
+        local b=button(recipes,"",15,-102-(i-1)*29,490,function() end)
+        recipeRows[i]=b
+        b:SetScript("OnClick",function() candidate=recipeVisible[i]; refresh() end)
+        b:SetScript("OnEnter",function(self)
+            local a=recipeVisible[i]; if not a then return end
+            GameTooltip:SetOwner(self,"ANCHOR_RIGHT"); if a.itemLink then GameTooltip:SetHyperlink(a.itemLink) else GameTooltip:SetText(plain(a.name)) end
+            GameTooltip:Show()
+        end)
+        b:SetScript("OnLeave",function() GameTooltip:Hide() end)
+    end
+    local rp=button(recipes,"< Page",15,-338,95,function() recipePage=math.max(1,recipePage-1); refresh() end)
+    local rn=button(recipes,"Page >",115,-338,95,function() recipePage=recipePage+1; refresh() end)
+    local candidateText=label(recipes,220,-340,285,35)
+    local function bookmarkCandidate()
+        if not candidate then message("Select a recipe first."); return end
+        local a,why
+        if recipeMode=="vendor" then a,why=R.VendorBookmark(candidate.index,candidate.itemKey)
+        else a,why=R.Bookmark(candidate.recipeID) end
+        return a,why
+    end
+    local createRecipe=button(recipes,"Save as new note",15,-391,238,function()
+        if not candidate or not canReplace("newRecipe") then return end
+        local a,why=bookmarkCandidate()
+        if not a then message(why or "Recipe unavailable."); return end
+        local key,group=context,S.Copy(audience)
+        local saved,err=E.SaveNote(nil,(a.kind=="vendor" and "Buy " or "Recipe: ")..a.name,a.name,key,group,nil,nil,nil,a)
+        if saved then selectNote(saved); app.Exchange.OpenPage("notes"); message("Recipe note saved.") else message(err) end
+    end)
+    local addRecipe=button(recipes,"Add to current note",263,-391,242,function()
+        local a,why=bookmarkCandidate()
+        if not a then message(why or "Recipe unavailable."); return end
+        if append(a) then app.Exchange.OpenPage("notes") end
+    end)
+    local function drawRecipes()
+        local values,why
+        if recipeMode=="vendor" then values,why=R.MerchantItems() else values,why=R.Known() end
+        local query=(recipeSearch:GetText() or ""):lower()
+        local filtered={}
+        for _,r in ipairs(values or {}) do if r.name:lower():find(query,1,true) then filtered[#filtered+1]=r end end
+        local pages=math.max(1,math.ceil(#filtered/8)); recipePage=math.min(pages,recipePage)
+        recipeTitle:SetText((recipeMode=="vendor" and "Vendor recipes" or "Learned recipes").." | "..recipePage.."/"..pages)
+        recipeScope:SetText("Note audience: "..plain(context and ownCaption(context) or S.Label(audience)))
+        recipeVisible={}
+        for i,b in ipairs(recipeRows) do
+            local r=filtered[(recipePage-1)*8+i]; recipeVisible[i]=r
+            if r then b:SetText(short(r.name,70)); b:Show() else b:Hide() end
+        end
+        candidateText:SetText(candidate and plain(candidate.name)..(recipeMode=="vendor" and context and (" — "..plain(R.Suggest(candidate,context))) or "") or plain(why or "Choose a recipe."))
+        allow(rp,recipePage>1); allow(rn,recipePage<pages); allow(createRecipe,candidate); allow(addRecipe,candidate)
+        allow(learned,recipeMode~="recipe"); allow(vendor,recipeMode~="vendor")
+    end
+    recipeSearch:SetScript("OnTextChanged",function() candidate=nil; recipePage=1; if view=="recipe" then drawRecipes() end end)
+    recipeSearch:SetScript("OnEnterPressed",function(self) self:ClearFocus() end)
+
+    refresh=function()
+        local n=note()
+        if n and not isDirty() and baseline and (n.text~=baseline.text or n.title~=baseline.title or n.context~=baseline.context or not S.Equal(n.audience,baseline.audience)) then reset(n) end
+        if view=="list" then drawList(); return elseif view=="recipe" then drawRecipes(); return elseif view~="notes" then return end
+        local meta=context and AC.Metadata.Get(context)
+        local armor=context and S.ArmorTier(context)
+        identity:SetText(context and (plain(ownCaption(context))..(meta and meta.level and (" · Lv "..meta.level) or "")..(armor and (" · "..armor) or "")) or plain(scopeType=="global" and "Global note" or S.Label(audience)))
+        local c=context and AC.Syndicator.GetCharacters()[context]
+        local class=type(c)=="table" and type(c.details)=="table" and c.details.className
+        local color=class and _G.RAID_CLASS_COLORS and _G.RAID_CLASS_COLORS[class]
+        if color then identity:SetTextColor(color.r,color.g,color.b) else identity:SetTextColor(1,.82,.4) end
+        UIDropDownMenu_SetText(audienceDD,scopeType=="character" and "Selected character" or scopeLabel())
+        if scopeType=="global" then groupDD:Hide(); green:Show()
+        else groupDD:Show(); green:Hide(); UIDropDownMenu_SetText(groupDD,context and plain(ownCaption(context)) or S.Label(audience)) end
+        local a=part()
+        for i,b in ipairs(bookmarks) do
+            local v=n and n.attachments and n.attachments[i]
+            if v then
+                local name=v.kind=="location" and (v.destination.method=="nearby" and "NPC" or "Map") or v.kind=="recipe" and "Recipe" or v.kind=="vendor" and "Vendor" or "Item"
+                b:SetText((i==index and "* " or "")..name); b:Show()
+            else b:Hide() end
+        end
+        allow(route,a and a.destination); allow(removeMark,a); allow(complete,a and a.kind=="vendor"); allow(dismiss,a and a.kind=="vendor")
+        complete:SetText(a and a.kind=="vendor" and a.state~="outstanding" and "Reopen" or "Complete")
+        delete:SetText(stagedItem and "Clear staged item" or pendingLink and "Cancel item link" or "Delete note"); allow(delete,n or pendingLink or stagedItem); saveButton:SetText(pendingLink and "Attach note to item" or "Save note")
+        if scopeType~="character" then inclusions:Hide() else
+            inclusions:Show()
+            linked=E.LinkedItems(selected)
+            if pendingLink then
+                local r=E.Get(pendingLink.kind,pendingLink.id)
+                if r and r.noteID~=selected then linked[#linked+1]={kind=pendingLink.kind,record=r,pending=true} end
+            end
+            if stagedItem then linked[#linked+1]={kind="staged",record=stagedItem,staged=true} end
+            allow(requestButton,context and context==currentKey() and not pendingLink)
+            allow(sendButton,context and context~=currentKey() and context==app.GetSelectedKey() and not pendingLink)
+            allow(suggest,context and context==app.GetSelectedKey() and context~=currentKey() and not pendingLink and not stagedItem and app.Upgrades and app.Upgrades.GetMode()=="bag")
+            local pages=math.max(1,math.ceil((#linked+1)/8)); itemPage=math.min(itemPage,pages)
+            inclusionText:SetText("Inclusions ("..#linked..")"..(pendingLink and " — pending save" or ""))
+            for i,b in ipairs(itemSlots) do
+                local entry=linked[(itemPage-1)*8+i]; b.entry=entry
+                if entry then b.icon:SetTexture(AC.Items.Icon(entry.record)); b.icon:Show(); b.mark:SetText((entry.pending or entry.staged) and "*" or tostring(entry.record.quantity))
+                else b.icon:Hide(); b.mark:SetText("+") end
+            end
+            allow(itemPrev,itemPage>1); allow(itemNext,itemPage<pages)
+        end
+    end
+    save=function(attachment)
+        if stagedItem then message("Choose the staged item purpose or clear it before saving."); return nil end
+        if scopeType=="character" and not context then message("Select a character for this note.");return nil end
+        local body=noteBox:GetText()
+        if attachment and not selected and (not body or not body:match("%S")) then body=attachment.name end
+        local n,err=E.SaveNote(selected,body,titleBox:GetText(),scopeType=="character" and context or nil,audience,
+            pendingLink and pendingLink.kind,pendingLink and pendingLink.id,baseline,attachment)
+        if not n then message(err); return nil end
+        reset(n); clearFocus(); refresh(); message(attachment and "Bookmark saved." or "Note saved.")
+        return n
+    end
+    append=function(a,why)
+        if not a then message(why or "Invalid bookmark."); return nil end
+        local n=note()
+        if n then
+            if dirtyScope or pendingLink then message("Save the note audience/item link before adding a bookmark."); return nil end
+            local ok,err=E.AddNoteAttachment(n.id,a)
+            if ok then index=#ok.attachments end
+            confirmation=nil; refresh(); message(ok and "Bookmark saved." or err); return ok
+        end
+        return save(a)
+    end
+    local api={Frame=shell,Content=frame,Title=app.Exchange.Title,Message=message,IsDirty=isDirty,Refresh=refresh}
+    function api.ClearFocus() clearFocus(); itemBox:ClearFocus(); search:ClearFocus(); recipeSearch:ClearFocus() end
+    function api.SetPage(page)
+        api.ClearFocus()
+        view=page
+        if page=="items" then frame:Hide(); return end
+        frame:Show()
+        if page=="notes" then editor:Show() else editor:Hide() end
+        if page=="list" then list:Show() else list:Hide() end
+        if page=="recipe" then recipes:Show() else recipes:Hide() end
+        if not selected and not isDirty() then context=app.GetSelectedKey(); scopeType="character" end
+        refresh()
+    end
+    function api.Open(noteID,vendorMode)
         if noteID then
             local n=E.Get("notes",noteID)
-            if n then
-                mode,filter="notes","all"; searchBox:SetText("")
-                -- A repeat Bookmarks open should not discard the current edit.
-                if selected~=n.id then selectNote(n) else noteEditor.Sync(n.text) end
-            end
-        elseif vendor then
-            mode,page,candidate,confirmation="vendor",1,nil,nil
-            selected,index=nil,nil
-            scope=nil; noteEditor.Reset(""); searchBox:SetText("")
+            if not n then message("Note no longer exists."); return false end
+            if selected~=noteID and not canReplace("open:"..noteID) then app.Exchange.OpenPage("notes"); return false end
+            if selected~=noteID then selectNote(n) end
         end
-        AC.Windows.ShowStandalone(frame); refresh(false)
+        if vendorMode then recipeMode,recipePage,candidate="vendor",1,nil end
+        app.Exchange.OpenPage(vendorMode and "recipe" or "notes")
+        return true
     end
-    frame:HookScript("OnHide",function()
-        noteBox:ClearFocus(); searchBox:ClearFocus(); itemBox:ClearFocus()
+    function api.OpenItem(kind,id,attach)
+        local record=E.Get(kind,id)
+        if not record then return false end
+        if attach then
+            if stagedItem or (pendingLink and (pendingLink.kind~=kind or pendingLink.id~=id)) then
+                app.Exchange.OpenPage("notes"); message("Save or clear the pending item first."); return false
+            end
+            if context~=record.recipient or scopeType~="character" then
+                app.Exchange.OpenPage("notes"); message("Item belongs to another character; draft retained."); return false
+            end
+            if record.noteID and record.noteID~=selected then
+                app.Exchange.OpenPage("notes"); message("Item already has a note. Open it from the ledger instead."); return false
+            end
+            pendingLink={kind=kind,id=id,recipient=record.recipient}
+        elseif record.noteID then return api.Open(record.noteID)
+        else
+            if not canReplace("item:"..id) then app.Exchange.OpenPage("notes"); return false end
+            reset(nil,record.recipient); titleBox:SetText(AC.Items.Name(record):sub(1,100))
+            if record.note then noteBox:SetText(record.note) end
+            pendingLink={kind=kind,id=id,recipient=record.recipient}
+        end
+        app.Exchange.OpenPage("notes"); refresh(); message("Review the explanation, then Attach note to item.")
+        return true
+    end
+    function api.Toggle()
+        if shell:IsShown() and app.Frame:IsShown() and (view=="notes" or view=="list" or view=="recipe") then shell:Hide()
+        else api.Open() end
+    end
+    frame:HookScript("OnHide",api.ClearFocus)
+    E.Subscribe(function() if frame:IsVisible() then refresh() end end)
+    app.SubscribeSelectionChanged(function(key)
+        if not selected and not isDirty() then context=key; scopeType="character" end
+        if frame:IsVisible() then refresh() end
     end)
-    E.Subscribe(function() if frame:IsShown() then confirmation=nil; refresh(false) end end)
-    app.SubscribeSelectionChanged(function() if frame:IsShown() then refresh(false) end end)
     local events=CreateFrame("Frame")
-    for _,event in ipairs({"MERCHANT_SHOW","MERCHANT_CLOSED","MERCHANT_UPDATE","TRADE_SKILL_LIST_UPDATE","TRADE_SKILL_CLOSE"}) do
-        pcall(events.RegisterEvent,events,event)
-    end
+    for _,event in ipairs({"MERCHANT_SHOW","MERCHANT_CLOSED","MERCHANT_UPDATE","TRADE_SKILL_LIST_UPDATE","TRADE_SKILL_CLOSE"}) do pcall(events.RegisterEvent,events,event) end
     local vendorButton
     events:SetScript("OnEvent",function(_,event)
         if event=="MERCHANT_SHOW" and _G.MerchantFrame then
@@ -370,11 +619,12 @@ function AC.AdventureNotes.Create(app)
                 vendorButton=CreateFrame("Button",nil,MerchantFrame,"UIPanelButtonTemplate")
                 vendorButton:SetSize(152,23); vendorButton:SetClampedToScreen(true); vendorButton:SetPoint("TOPLEFT",MerchantFrame,"BOTTOMLEFT",0,-4)
                 vendorButton:SetText("AC: Save vendor recipe")
-                vendorButton:SetScript("OnClick",function() open(nil,true) end)
+                vendorButton:SetScript("OnClick",function() api.Open(nil,true) end)
             end
             vendorButton:Show()
         elseif event=="MERCHANT_CLOSED" and vendorButton then vendorButton:Hide() end
-        if frame:IsShown() and mode~="notes" then candidate=nil; refresh(false) end
+        if frame:IsVisible() and view=="recipe" then candidate=nil; refresh() end
     end)
-    return {Frame=frame,Title=title,Open=open,Toggle=function() if frame:IsShown() then frame:Hide() else open() end end}
+    reset(nil,app.GetSelectedKey())
+    return api
 end

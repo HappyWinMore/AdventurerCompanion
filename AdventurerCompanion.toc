@@ -18,6 +18,7 @@ Data\Training.lua
 Data\Metadata.lua
 Data\Items.lua
 Data\Destinations.lua
+Data\NoteScopes.lua
 Data\NoteAttachments.lua
 Data\WeaponTrainers.lua
 Data\Inventory.lua

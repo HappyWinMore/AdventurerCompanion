@@ -1,7 +1,8 @@
-# Skills & Training and Adventure Notes — Batch 6 (development)
+# Skills & Training and Adventure Notes — development
 
-This batch expands the existing account-wide notes rather than creating a
-second notebook. It preserves the Exchange schema version and its text-only
+Batch 6 expanded the existing account-wide notes rather than creating a
+second notebook. Batch 7e now combines all note and exchange views in one
+attached workspace, preserving the existing training behaviour. It preserves the Exchange schema version and its text-only
 notes. The new optional bookmark list is capped at six per note. No
 inventory or whole recipe catalogue is saved. All game actions are explicit
 player clicks: no training, crafting, buying, learning, movement or mail
@@ -15,8 +16,8 @@ compact row per weapon skill: skill, state and trainer/city. **All skills**
 includes class-incompatible rows; **Class skills** shows relevant skills.
 Drag the title bar or unused background of either window to move the
 viewer and Training panel together; the panel rechecks its position on
-release. Standalone Adventure Notes, Mail and Settings retain independent
-positions.
+release. Mail and Settings retain independent positions. Adventure Notes is now a
+page of the attached Notes & Exchange drawer, not an independent window.
 A check indicates a positively observed learned skill, an empty check is an
 explicit rank-zero observation, an unavailable or unknown state is not
 treated as unlearned. The selected alt must have been visited on this build
@@ -43,30 +44,27 @@ Batch 4's upgrade logic, not in this weapon-master list.
 
 ## Adventure Notes
 
-Open via `/ac notes` or Character Exchange > Notes > **Bookmarks**.
-Adventure Notes is a standalone window and opens above the viewer and its
-attached panels. Clicking Bookmarks while Notes is already open brings it
-forward again without repositioning it. Move Notes independently.
-Text notes from the original Exchange remain editable and retain their
-attachments. The left list is searchable/paged. Cycle the filter to see all
-notes, the logged-in character's notes, the viewer's selected alt, or their
-recipe notes/outstanding vendor reminders. The number on a note is the
-outstanding vendor reminder count. The broker also shows current character
-vendor reminder counts.
+Open via `/ac notes` or **Notes & Exchange > Note editor**. Note editor,
+Display notes, Exchange items and Recipes replace the contents of the same
+attached drawer. There is no separate Bookmarks window.
 
-Choose All alts or a particular alt via the scope controls. For an existing
-note, use **Assign scope** to commit that change. A note is shared with all
-alts or assigned to one alt; to remind several specific alts independently,
-create separate scoped recipe notes. Save note edits explicitly.
+Choose the note audience at the top: Selected character (including implicit
+Self), Global note, Class, Armour or Profession. Group targets use recorded
+character metadata; unknown membership is not assumed. The green indicator
+appears only for Global notes. Use Display notes to see character-specific,
+matching group and global sections; cycle the filter to access all notes or
+the current/selected character's recipe notes. Search by title or note text.
+Select an entry to reopen it in the editor. Old text-only notes remain valid.
+A description/title and text are edited separately.
 
-Click inside the bordered editor below the bookmarks, or choose New note
-to begin typing. The editor accepts multiple lines and scrolls with the
-caret. Escape releases keyboard focus; saving or hiding the editor also
-releases focus. A draft for the same note survives close/reopen during the
-session. Save before selecting another note, starting a new note or
-reloading. Text saved in Exchange updates a clean Adventure Notes field;
-a conflicting draft is preserved and cannot silently overwrite the newer
-saved text. Copy that draft and reselect the note to reconcile the edits.
+Click inside the bordered multiline editor or New note to begin typing.
+Escape releases keyboard focus; saving or leaving the editor also releases
+focus. Drafts survive session-only page and close/reopen changes. Save
+before reloading. Replacing or discarding a dirty draft takes confirmation;
+a stale draft cannot overwrite changed saved text. Copy it and reload the
+note to reconcile if needed. Physical item inclusions are available for
+individual character notes; see EXCHANGE.md. All note audiences can store
+informative item, recipe, nearby-NPC and location bookmarks.
 
 The compact bookmarks row is immediately above the note text. The visible
 type labels and icons are clickable.
@@ -92,11 +90,10 @@ type labels and icons are clickable.
 - **Vendor recipes:** when a merchant is shown, click the nearby **AC: Save
   vendor recipe** button or Vendor recipes in Adventure Notes. Search
   selectable recipe items regardless of the current character's profession
-  or item usability. Choose the relevant alt or all alts. Saved profession
+  or item usability. Choose the relevant character or note audience. Saved profession
   snapshots suggest whether the selected character matches the recipe
   profession (known/unlearned status is unknown). Select a recipe and use
-  **Save as new note** or **Add to selected note**. The latter requires
-  matching the saved note scope; explicitly assign it if changing scope.
+  **Save as new note** or **Add to current note**. The latter uses the active saved note; save its audience changes first.
   The addon revalidates the merchant item slot before saving. The recipe
   item identity is separate from learned recipe/spell identity; no guessed
   conversion is performed. The saved location is where the player stood

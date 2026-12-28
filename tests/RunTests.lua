@@ -56,4 +56,6 @@ dofile("tests/MailDispatchTest.lua")(T)
 
 dofile("tests/AdventureTest.lua")(T)
 
+dofile("tests/NoteWorkspaceTest.lua")(T)
+
 os.exit(T.summary() and 0 or 1)

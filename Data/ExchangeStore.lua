@@ -19,9 +19,12 @@ local function validRecord(kind, id, record)
     if kind == "notes" then
         return key(record.author) and type(record.text) == "string"
             and #record.text <= 500 and (record.context == nil or key(record.context))
+            and (record.title == nil or (type(record.title) == "string" and #record.title <= 100))
+            and AC.NoteScopes.Valid(record.audience) and not (record.context and record.audience)
             and (not AC.NoteAttachments or AC.NoteAttachments.ValidList(record.attachments))
     end
     local item = AC.Items.Identity(record)
+    if record.noteID ~= nil and (type(record.noteID) ~= "number" or not AC.Items.PositiveInteger(record.noteID)) then return false end
     if not item or type(record.itemID) ~= "number" or item.itemKey ~= record.itemKey
         or type(record.itemLink) ~= "string" or not key(record.recipient) or type(record.quantity) ~= "number"
         or not AC.Items.PositiveInteger(record.quantity, 999999) then return false end
@@ -72,6 +75,17 @@ function AC.ExchangeStore.Initialize()
                     return false, problem
                 end
                 identities[identity] = true
+            end
+        end
+    end
+    for _, kind in ipairs({ "requests", "outgoing", "protected" }) do
+        for _, record in pairs(data[kind]) do
+            if record.noteID then
+                local note = data.notes[record.noteID]
+                if not note or note.context ~= record.recipient or note.audience then
+                    ready, problem = false, "Exchange data has invalid note links; not modified."
+                    return false, problem
+                end
             end
         end
     end

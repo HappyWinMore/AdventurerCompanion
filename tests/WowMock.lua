@@ -89,6 +89,11 @@ return function(options)
         if self.kind == "EditBox" then self:Fire("OnTextChanged") end
     end
     function methods:GetText() return self.text end
+    function methods:GetName() return self.name end
+    function methods:SetShadowColor(...) self.shadow={...} end
+    function methods:GetShadowColor() return unpack(self.shadow or {0,0,0,1}) end
+    function methods:SetShadowOffset(...) self.shadowOffset={...} end
+    function methods:GetShadowOffset() return unpack(self.shadowOffset or {1,-1}) end
     function methods:SetFont(font, size, flags) self.font, self.fontSize, self.flags = font, size, flags end
     function methods:GetFont() return self.font, self.fontSize, self.flags end
     function methods:SetChecked(value) self.checked = value end
@@ -188,7 +193,13 @@ return function(options)
         self:Fire("OnTooltipCleared")
     end
     function env.GameTooltip:GetItem() return nil, self.link end
-    function env.GameTooltip:AddLine(text) self.lines[#self.lines + 1] = text end
+    function env.GameTooltip:NumLines() return #self.lines end
+    function env.GameTooltip:AddLine(text)
+        self.lines[#self.lines + 1] = text
+        local name="GameTooltipTextLeft"..#self.lines
+        local region=env[name] or object("FontString",name,self)
+        region:SetText(text)
+    end
     function env.GameTooltip:SetHyperlink(link)
         self.link = link
         self.lines = {}
@@ -335,6 +346,20 @@ return function(options)
             local result = self:FindText(child, value)
             if result then return result end
         end
+    end
+    function mock:FindVisibleText(parent,value)
+        for _,child in ipairs(parent.children) do
+            if child:IsVisible() then
+                if child.text==value then return child end
+                local result=self:FindVisibleText(child,value)
+                if result then return result end
+            end
+        end
+    end
+    function mock:ChooseDropdown(dd,label)
+        self.dropdown={}; dd.initialize()
+        for _,entry in ipairs(self.dropdown) do if entry.text==label then entry.func(); return true end end
+        error("Dropdown choice missing: "..label)
     end
     function mock:Load(deferEvents)
         local AC = {}

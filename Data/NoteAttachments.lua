@@ -59,7 +59,7 @@ function A.PendingFor(key)
     local result=0
     if not key then return result end
     for _,note in ipairs(AC.Exchange.List("notes")) do
-        if not note.context or note.context==key then
+        if AC.NoteScopes.Matches(note,key) then
             for _,a in ipairs(note.attachments or {}) do
                 if a.kind=="vendor" and a.state=="outstanding" then result=result+1 end
             end

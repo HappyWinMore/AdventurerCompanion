@@ -99,9 +99,13 @@ function AC.DataBroker.Start(app)
                                 .. " to " .. clean(record.recipient), 1, 1, 1, true)
                         end
                     end
-                    for index, note in ipairs(AC.Exchange.List("notes")) do
-                        if index > 4 then break end
-                        tip:AddLine("Note: " .. clean(note.text):sub(1, 100), 1, 1, 1, true)
+                    local count=0
+                    for _, note in ipairs(AC.Exchange.List("notes")) do
+                        if AC.NoteScopes.Matches(note,current) then
+                            tip:AddLine("Note: " .. clean(AC.Exchange.NoteLabel(note)):sub(1,100),1,1,1,true)
+                            count=count+1
+                            if count>=4 then break end
+                        end
                     end
                     tip:AddLine("Open the Exchange panel for all records.", 1, 0.82, 0)
                 end

@@ -5,12 +5,11 @@ local addonName, AC = ...
 
 AC.ExchangePanel = {}
 local E = AC.Exchange
-local WIDTH, HEIGHT, GAP, COLS, SLOT = 420, 490, 4, 8, 42
+local WIDTH, HEIGHT, GAP, COLS, SLOT = 520, 520, 4, 10, 42
 local TABS = {
-    { key = "requests", label = "Needed for self", width = 120 },
+    { key = "requests", label = "Requests", width = 120 },
     { key = "outgoing", label = "Send to alt", width = 100 },
-    { key = "notes", label = "Notes", width = 72 },
-    { key = "protected", label = "Quest items", width = 100 },
+    { key = "protected", label = "Protected items", width = 100 },
 }
 
 local function plain(value)
@@ -75,44 +74,72 @@ end
 
 function AC.ExchangePanel.Attach(app)
     local viewer = app.Frame
-    local frame = CreateFrame("Frame", "ACExchangeFrame", viewer, "BasicFrameTemplateWithInset")
-    frame:SetSize(WIDTH, HEIGHT)
-    frame:SetClampedToScreen(true)
-    frame:EnableMouse(true)
+    local shell = CreateFrame("Frame", "ACExchangeFrame", viewer, "BasicFrameTemplateWithInset")
+    shell:SetSize(WIDTH, HEIGHT)
+    shell:SetClampedToScreen(true)
+    shell:EnableMouse(true)
+    shell:Hide()
+    local frame = CreateFrame("Frame", "ACExchangeLedgerView", shell)
+    frame:SetPoint("TOPLEFT", 0, -28)
+    frame:SetSize(WIDTH, HEIGHT - 28)
     frame:Hide()
 
-    local title = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    local title = shell:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
     title:SetPoint("TOP", 0, -7)
-    title:SetText("Character Exchange")
+    title:SetText("Notes & Character Exchange")
 
     local mode, all, selectedID = "requests", true, nil
     local pendingConfirmation
-    local noteContext = false
+    local page = "notes"
+    local linkMode = false
     local textStatus = label(frame, 15, -456, WIDTH - 30, 29)
     textStatus:SetTextColor(1, 0.82, 0)
     local context = label(frame, 15, -62, WIDTH - 30, 30)
     local instructions = label(frame, 15, -115, WIDTH - 30, 28)
     local detail = label(frame, 15, -313, WIDTH - 30, 60)
-    local tabs, cells, noteRows = {}, {}, {}
+    local tabs, cells = {}, {}
     local visibleRecords = {}
     local refresh, selectRecord, dropItem, switchMode
-    local noteScroll, noteBox, noteEditor
-    local api = { Frame = frame, Title = title }
+    local api = { Frame = shell, Ledger = frame, Title = title }
 
     local function status(message)
         textStatus:SetText(plain(message or ""))
     end
 
+    local nav = {}
+    local function showPage(nextPage)
+        page = nextPage
+        if page == "items" then frame:Show() else frame:Hide() end
+        if app.Notes then app.Notes.SetPage(page) end
+        for name,control in pairs(nav) do
+            if name==page then control:Disable() else control:Enable() end
+        end
+    end
+    for index,entry in ipairs({{"notes","Note editor"},{"list","Display notes"},{"items","Exchange items"},{"recipe","Recipes"}}) do
+        local key,caption=entry[1],entry[2]
+        nav[key]=button(shell,caption,120,12+(index-1)*124,-28,function()
+            linkMode=false
+            showPage(key)
+            if key=="items" then refresh(false) end
+        end)
+    end
+    api.ShowPage=showPage
+    function api.OpenPage(nextPage)
+        if not viewer:IsShown() then viewer:Show() end
+        if not shell:IsShown() then shell:Show() end
+        linkMode=false
+        showPage(nextPage)
+    end
     local function anchor()
         local scale = viewer:GetEffectiveScale() / UIParent:GetEffectiveScale()
         local left, right = viewer:GetLeft(), viewer:GetRight()
         local side = AC.ExchangePanel.ChooseSide(left and left * scale, right and right * scale,
             UIParent:GetWidth(), WIDTH * scale)
-        frame:ClearAllPoints()
+        shell:ClearAllPoints()
         if side == "LEFT" then
-            frame:SetPoint("TOPRIGHT", viewer, "TOPLEFT", -GAP, 0)
+            shell:SetPoint("TOPRIGHT", viewer, "TOPLEFT", -GAP, 0)
         else
-            frame:SetPoint("TOPLEFT", viewer, "TOPRIGHT", GAP, 0)
+            shell:SetPoint("TOPLEFT", viewer, "TOPRIGHT", GAP, 0)
         end
         api.Side = side
     end
@@ -146,21 +173,6 @@ function AC.ExchangePanel.Attach(app)
         GameTooltip:Show()
     end)
     addSuggested:SetScript("OnLeave", function() GameTooltip:Hide() end)
-    local noteNew = button(frame, "New note", 110, 15, -88, function()
-        selectedID, pendingConfirmation = nil, nil
-        noteContext = false
-        refresh(true)
-        noteBox:SetFocus()
-    end)
-    local noteScope = button(frame, "Global note", 150, 135, -88, function() end)
-    noteScope:SetScript("OnClick", function()
-        noteContext = not noteContext
-        noteScope:SetText(noteContext and "Selected alt" or "Global note")
-    end)
-
-    local adventure = button(frame, "Bookmarks", 119, 292, -88, function()
-        if app.Notes then app.Notes.Open(selectedID) end
-    end)
     local scroll = CreateFrame("ScrollFrame", "ACExchangeScroll", frame, "UIPanelScrollFrameTemplate")
     scroll:SetPoint("TOPLEFT", 15, -144)
     scroll:SetSize(WIDTH - 47, 158)
@@ -175,18 +187,19 @@ function AC.ExchangePanel.Attach(app)
     local remove = button(frame, "Remove", 118, 249, -373, function() end)
     local action = button(frame, "Record received", 165, 15, -407, function() end)
     local queueRequest = button(frame, "Queue to requester", 180, 197, -407, function() end)
-    noteScroll, noteBox, noteEditor = AC.NoteEditor.Create(frame, "ACExchangeNoteScroll", WIDTH - 57, 53)
-    noteScroll:SetPoint("TOPLEFT", 17, -375)
-    noteScroll:Hide()
-    local saveNote = button(frame, "Save note", 122, 15, -430, function() end)
-    local removeNote = button(frame, "Remove", 125, 146, -430, function() end)
     local questNote = editBox(frame, 205, 24, 15, -407, false)
     local saveQuestNote = button(frame, "Save quest note", 150, 228, -407, function() end)
+
+    local itemNote = button(frame, "Item note", 126, 381, -373, function()
+        local record = selectedID and E.Get(mode,selectedID)
+        if record and app.Notes then app.Notes.OpenItem(mode,record.id,linkMode) end
+    end)
+    local unlinkNote = button(frame,"Unlink note",126,381,-405,function() end)
 
     local function resetConfirm()
         pendingConfirmation = nil
         remove:SetText("Remove")
-        removeNote:SetText("Remove")
+        unlinkNote:SetText("Unlink note")
         if mode == "requests" then action:SetText("Record received")
         else action:SetText("Record sent") end
     end
@@ -227,6 +240,9 @@ function AC.ExchangePanel.Attach(app)
             if E.IsProtected(record.itemID) then
                 GameTooltip:AddLine("Quest protection blocks outgoing items", 1, 0.25, 0.15, true)
             end
+            local note = record.noteID and E.Get("notes",record.noteID)
+            if note then GameTooltip:AddLine("Note: "..plain(E.NoteLabel(note)),1,.82,0,true) end
+            if record.note and record.note~="" then GameTooltip:AddLine(plain(record.note),1,.82,0,true) end
             GameTooltip:AddLine("Stock locations (saved snapshots may be stale)", 1, 0.82, 0, true)
             for _, row in ipairs(AC.Inventory.Availability(record.itemID)) do
                 if row.live or row.bags == nil or row.bank == nil or row.bags > 0 or row.bank > 0 then
@@ -274,26 +290,6 @@ function AC.ExchangePanel.Attach(app)
         return cell
     end
 
-    local function getNoteRow(index)
-        if noteRows[index] then return noteRows[index] end
-        local row = button(content, "", WIDTH - 50, 0, -(index - 1) * 29, function() end)
-        row:SetSize(WIDTH - 50, 27)
-        row:SetScript("OnClick", function(self)
-            if self.record then selectRecord(self.record.id) end
-        end)
-        row:SetScript("OnEnter", function(self)
-            if not self.record then return end
-            GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-            GameTooltip:AddLine(plain(self.record.author), 1, 0.82, 0)
-            if self.record.context then GameTooltip:AddLine("For: " .. plain(self.record.context), 1, 1, 1, true) end
-            GameTooltip:AddLine(plain(self.record.text), 1, 1, 1, true)
-            GameTooltip:Show()
-        end)
-        row:SetScript("OnLeave", function() GameTooltip:Hide() end)
-        noteRows[index] = row
-        return row
-    end
-
     local function setShown(control, show)
         if show then control:Show() else control:Hide() end
     end
@@ -301,29 +297,18 @@ function AC.ExchangePanel.Attach(app)
     local function drawDetails(resetInput)
         local record = currentRecord()
         resetConfirm()
-        local notes = mode == "notes"
         local protection = mode == "protected"
-        setShown(qtyLabel, record and not notes)
-        setShown(editQty, record and not notes)
-        setShown(update, record and not notes)
-        setShown(remove, record and not notes)
+        setShown(qtyLabel, record)
+        setShown(editQty, record)
+        setShown(update, record)
+        setShown(remove, record)
         setShown(action, record and (mode == "requests" or mode == "outgoing"))
         setShown(queueRequest, record and mode == "requests")
-        setShown(noteScroll, notes)
-        setShown(saveNote, notes)
-        setShown(removeNote, notes and record)
         setShown(questNote, protection and record)
         setShown(saveQuestNote, protection and record)
-        if notes then
-            detail:SetText(record and ("By: " .. plain(record.author) .. (record.context and (" | For: " .. plain(record.context)) or " | All alts"))
-                or "Write a note visible to all your characters.")
-            if resetInput then
-                noteEditor.Reset(record and record.text or "")
-            else
-                noteEditor.Sync(record and record.text or "")
-            end
-            return
-        end
+        setShown(itemNote, record)
+        setShown(unlinkNote, record and record.noteID)
+        itemNote:SetText(linkMode and "Attach to note" or (record and record.noteID and "Open note" or "Add item note"))
         if not record then
             detail:SetText("Select a saved item to inspect or edit its quantity.")
             return
@@ -357,6 +342,8 @@ function AC.ExchangePanel.Attach(app)
         else
             message = message .. "\nCurrent bag stock: unknown"
         end
+        local note = record.noteID and E.Get("notes",record.noteID)
+        if note then message=message.." | Note: "..plain(E.NoteLabel(note):sub(1,35)) end
         detail:SetText(message)
     end
 
@@ -373,15 +360,10 @@ function AC.ExchangePanel.Attach(app)
         elseif mode == "protected" then
             context:SetText("Protect for: " .. plain(selected or "Select a character") .. "\nProtection applies across all alts.")
             instructions:SetText("Drop quest items or enter an item ID/link. Explicitly remove when finished.")
-        else
-            context:SetText("Notes are shared across all your characters.")
-            instructions:SetText("Select a note to edit it, or choose New note.")
-            noteScope:SetText(noteContext and "Selected alt" or "Global note")
         end
-        local notes = mode == "notes"
-        setShown(filter, not notes)
-        setShown(addLabel, not notes)
-        setShown(addQty, not notes)
+        setShown(filter,true)
+        setShown(addLabel,true)
+        setShown(addQty,true)
         local manualEntry = mode == "requests" or mode == "protected"
         setShown(idLabel, manualEntry)
         setShown(itemEntry, manualEntry)
@@ -390,19 +372,13 @@ function AC.ExchangePanel.Attach(app)
         if mode == "outgoing" and not problem and current and selected and current ~= selected
             and app.Upgrades and app.Upgrades.GetMode() == "bag" then
             addSuggested:Enable()
-        else
-            addSuggested:Disable()
-        end
-        setShown(adventure, notes)
-        setShown(noteNew, notes)
-        setShown(noteScope, notes and not selectedID)
+        else addSuggested:Disable() end
         for key, tab in pairs(tabs) do
             if key == mode then tab:Disable() else tab:Enable() end
         end
         for _, cell in ipairs(cells) do cell:Hide(); cell.record = nil end
-        for _, row in ipairs(noteRows) do row:Hide(); row.record = nil end
         local records
-        if mode == "notes" or all then
+        if all then
             records = E.List(mode)
         elseif selected then
             records = E.List(mode, selected)
@@ -415,17 +391,6 @@ function AC.ExchangePanel.Attach(app)
             if record.id == selectedID then found = true; break end
         end
         if not found then selectedID = nil end
-        if notes then
-            for i, record in ipairs(records) do
-                local row = getNoteRow(i)
-                row.record = record
-                local preview = record.text:gsub("[\r\n]+", " ")
-                if #preview > 48 then preview = preview:sub(1, 48) .. "..." end
-                row:SetText((record.id == selectedID and "> " or "") .. plain(record.author) .. ": " .. plain(preview))
-                row:Show()
-            end
-            content:SetHeight(math.max(158, #records * 29))
-        else
             -- Always keep a complete row containing at least one empty slot.
             local rows = math.max(1, math.ceil((#records + 1) / COLS))
             for i = 1, rows * COLS do
@@ -444,7 +409,6 @@ function AC.ExchangePanel.Attach(app)
                 cell:Show()
             end
             content:SetHeight(math.max(158, rows * (SLOT + 3)))
-        end
         if resetInput then scroll:SetVerticalScroll(0) end
         drawDetails(resetInput)
         if problem then status(problem) end
@@ -457,7 +421,7 @@ function AC.ExchangePanel.Attach(app)
     end
 
     switchMode = function(key)
-        mode, selectedID, noteContext = key, nil, false
+        mode, selectedID = key, nil
         all = key ~= "outgoing"
         addQty:SetText("1")
         itemEntry:SetText("")
@@ -507,7 +471,6 @@ function AC.ExchangePanel.Attach(app)
     end
 
     dropItem = function()
-        if mode == "notes" then return end
         local qty, current, recipient = validateAdd()
         if not qty then return end
         local item, err = AC.Items.TakeCursor()
@@ -535,7 +498,10 @@ function AC.ExchangePanel.Attach(app)
             or not app.Upgrades or app.Upgrades.GetMode() ~= "bag" then return end
         local _, _, message, last = AC.Upgrades.QueueSuggested(recipient, app.Upgrades.GetResults())
         GameTooltip:Hide()
-        api.ReviewOutgoing(last and last.id, message)
+        if linkMode then
+            selectedID=last and last.id or selectedID
+            refresh(true); status(message.." Select an item and attach its explanation.")
+        else api.ReviewOutgoing(last and last.id,message) end
     end)
 
     update:SetScript("OnClick", function()
@@ -554,7 +520,6 @@ function AC.ExchangePanel.Attach(app)
         result(saved, err, mode == "protected" and "Protection removed." or "Record removed.")
     end
     remove:SetScript("OnClick", function() removeSelected(remove) end)
-    removeNote:SetScript("OnClick", function() removeSelected(removeNote) end)
     action:SetScript("OnClick", function()
         local record = currentRecord()
         if not record then return end
@@ -580,19 +545,12 @@ function AC.ExchangePanel.Attach(app)
         refresh(true)
         status("Queued for " .. saved.recipient .. ". No mail sent.")
     end)
-    saveNote:SetScript("OnClick", function()
-        local record = currentRecord()
-        local saved, err
-        if record then
-            if not noteEditor.CanSave(record.text) then
-                status("Note changed in the other window. Copy your draft, then select the note again.")
-                return
-            end
-            saved, err = E.EditNote(record.id, noteBox:GetText())
-        elseif noteContext and not app.GetSelectedKey() then status("Select an alt for this note."); return
-        else saved, err = E.AddNote(noteBox:GetText(), noteContext and app.GetSelectedKey() or nil) end
-        if saved then noteBox:ClearFocus() end
-        result(saved, err, "Shared note saved.")
+    unlinkNote:SetScript("OnClick",function()
+        local record=currentRecord()
+        if not record or not record.noteID or not confirm("unlink:"..record.id,unlinkNote,"Confirm unlink") then return end
+        local ok,err=E.UnlinkNote(mode,record.id,record.noteID)
+        unlinkNote:SetText("Unlink note")
+        result(ok,err,"Note detached; item record retained.")
     end)
     saveQuestNote:SetScript("OnClick", function()
         local record = currentRecord()
@@ -601,84 +559,89 @@ function AC.ExchangePanel.Attach(app)
         result(saved, err, "Quest details saved.")
     end)
 
-    -- Drawer has its own toggle, attached to the otherwise unused top-left.
-    local toggle = button(viewer, "Exchange >", 90, 9, -5, function() api.Toggle() end)
-    toggle:SetSize(90, 20)
-    frame:SetScript("OnShow", function()
+    -- A single attached shell owns all pages. Only its shell is draggable.
+    local toggle = button(viewer, "Notes & Exchange >", 155, 9, -5, function() api.Toggle() end)
+    toggle:SetSize(155, 20)
+    shell:SetScript("OnShow", function()
         if app.Training then app.Training.Frame:Hide() end
         anchor()
-        toggle:SetText("Exchange <")
-        refresh(mode ~= "notes")
+        toggle:SetText("Notes & Exchange <")
+        showPage(page)
+        if page=="items" then refresh(true) end
     end)
-    frame:SetScript("OnHide", function()
+    local function clearInputs()
+        editQty:ClearFocus(); addQty:ClearFocus(); questNote:ClearFocus(); itemEntry:ClearFocus()
+        if app.Notes then app.Notes.ClearFocus() end
+    end
+    shell:SetScript("OnHide", function()
+        resetConfirm(); clearInputs()
+        toggle:SetText("Notes & Exchange >")
+    end)
+    frame:HookScript("OnHide",function()
+        editQty:ClearFocus(); addQty:ClearFocus(); questNote:ClearFocus(); itemEntry:ClearFocus()
         resetConfirm()
-        noteBox:ClearFocus(); editQty:ClearFocus(); addQty:ClearFocus(); questNote:ClearFocus(); itemEntry:ClearFocus()
-        toggle:SetText("Exchange >")
     end)
-    frame.CloseButton:SetScript("OnClick", function() frame:Hide() end)
+    shell.CloseButton:SetScript("OnClick", function() shell:Hide() end)
     viewer:HookScript("OnShow", function()
-        if frame:IsShown() then anchor(); refresh(mode ~= "notes") end
+        if shell:IsShown() then anchor(); showPage(page); if page=="items" then refresh(true) end end
     end)
-    viewer:HookScript("OnHide", function()
-        noteBox:ClearFocus()
-    end)
+    viewer:HookScript("OnHide",clearInputs)
     app.SubscribeSelectionChanged(function()
-        if frame:IsShown() and viewer:IsShown() then
-            if mode == "notes" then
-                refresh(false)
-            else
-                selectedID, pendingConfirmation = nil, nil
+        if shell:IsShown() and viewer:IsShown() then
+            if page=="items" then
+                selectedID,pendingConfirmation=nil,nil
                 refresh(true)
             end
         end
     end)
     E.Subscribe(function()
-        if frame:IsShown() and viewer:IsShown() then refresh(false) end
+        if shell:IsShown() and viewer:IsShown() and page=="items" then refresh(false) end
     end)
-    if not pcall(frame.RegisterEvent, frame, "BAG_UPDATE_DELAYED") then
-        pcall(frame.RegisterEvent, frame, "BAG_UPDATE")
+    if not pcall(shell.RegisterEvent, shell, "BAG_UPDATE_DELAYED") then pcall(shell.RegisterEvent, shell, "BAG_UPDATE") end
+    for _, event in ipairs({"GET_ITEM_INFO_RECEIVED","DISPLAY_SIZE_CHANGED","UI_SCALE_CHANGED"}) do
+        pcall(shell.RegisterEvent,shell,event)
     end
-    for _, event in ipairs({ "GET_ITEM_INFO_RECEIVED", "DISPLAY_SIZE_CHANGED", "UI_SCALE_CHANGED" }) do
-        pcall(frame.RegisterEvent, frame, event)
-    end
-    frame:SetScript("OnEvent", function(_, event)
-        if not frame:IsShown() or not viewer:IsShown() then return end
-        if event == "DISPLAY_SIZE_CHANGED" or event == "UI_SCALE_CHANGED" then anchor() end
-        refresh(false)
+    shell:SetScript("OnEvent",function(_,event)
+        if not shell:IsShown() or not viewer:IsShown() then return end
+        if event=="DISPLAY_SIZE_CHANGED" or event=="UI_SCALE_CHANGED" then anchor() end
+        if page=="items" then refresh(false) end
     end)
-
     function api.Toggle()
-        if not viewer:IsShown() then
-            app.ToggleViewer()
-            frame:Show()
-            anchor()
-        elseif frame:IsShown() then frame:Hide()
-        else frame:Show() end
+        if not viewer:IsShown() then app.ToggleViewer(); shell:Show(); anchor()
+        elseif shell:IsShown() then shell:Hide()
+        else shell:Show() end
     end
-    -- Reveal the selected alt's outgoing list after an explicit upgrade click.
-    -- Does not invoke the mailbox or pick up any physical items.
-    function api.ReviewOutgoing(id, message)
-        -- A queue click must not silently discard a note currently being edited.
-        if frame:IsShown() and mode == "notes" then
-            local record = currentRecord()
-            if (noteBox:GetText() or "") ~= (record and record.text or "") then
-                status((message or "") .. " Save your note, then open Send to alt.")
-                return false
-            end
+    function api.OpenItems(kind,id,attach)
+        if kind~="requests" and kind~="outgoing" and kind~="protected" then kind=mode end
+        api.OpenPage("items")
+        switchMode(kind)
+        linkMode=attach==true
+        if id then
+            -- Explicit review may refer to a different recipient. Show all
+            -- so the selected record cannot be silently hidden.
+            local r=E.Get(kind,id)
+            if r and r.recipient~=app.GetSelectedKey() then all=true end
+            selectedID=id
         end
-        selectedID = id or (mode == "outgoing" and selectedID or nil)
-        mode, all, noteContext = "outgoing", false, false
-        addQty:SetText("1")
-        if not frame:IsShown() then frame:Show() end
         refresh(true)
+    end
+    -- Upgrade click: queue operation already happened; leave an active text
+    -- draft intact rather than surprising the user with a page switch.
+    function api.ReviewOutgoing(id,message)
+        if shell:IsShown() and page=="notes" and app.Notes and app.Notes.IsDirty() then
+            app.Notes.Message((message or "").." Save your note, then open Exchange items.")
+            return false
+        end
+        api.OpenItems("outgoing",id)
         status(message)
         return true
     end
-
-    -- Read-only controller helpers useful to tests and future mailbox UI.
-    function api.GetMode() return mode end
-    function api.GetVisibleRecords() return visibleRecords end
-    api.Refresh = refresh
-    api.Reanchor = anchor
+    function api.GetMode() return page=="items" and mode or page end
+    function api.GetVisibleRecords() return page=="items" and visibleRecords or {} end
+    api.Refresh=function(resetInput)
+        if page=="items" then refresh(resetInput)
+        elseif app.Notes and shell:IsVisible() then app.Notes.Refresh() end
+    end
+    api.Reanchor=anchor
     return api
 end

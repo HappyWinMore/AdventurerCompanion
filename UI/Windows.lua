@@ -129,7 +129,7 @@ local function setViewerStrata(app)
 end
 
 local function standaloneFrames(app)
-    return { app.Settings.Frame, app.Mail.Frame, app.Notes.Frame }
+    return { app.Settings.Frame, app.Mail.Frame }
 end
 
 function AC.Windows.ApplyStrata(app)

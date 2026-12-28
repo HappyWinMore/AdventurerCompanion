@@ -2,7 +2,13 @@
 
 Copyright © 2026 HappyWinMore. All rights reserved.
 
-## Development checkpoint: Batch 4 implemented
+## Development checkpoint: Batch 7e implemented
+
+The latest baseline is 61 Lua files, 325 Lua tests and 10 Python packaging
+tests. Older batch sections below document historical behaviours; the
+Batch 7e checklist supersedes independent Bookmarks window checks.
+
+### Earlier Batch 4 baseline
 
 This is a development checkpoint based on v0.5.0, not a new public release.
 Batch 1 introduced the offline testing infrastructure and fixed release
@@ -325,3 +331,43 @@ API references:
 - https://warcraft.wiki.gg/wiki/API_Frame_EnableMouse
 - https://warcraft.wiki.gg/wiki/API_EditBox_SetMultiLine
 - https://warcraft.wiki.gg/wiki/UIHANDLER_OnCursorChanged
+
+
+### Batch 7e — unified Notes & Character Exchange (AC-003 / AC-004)
+
+Offline: 325 Lua tests (20 new), Lua 5.1 compile checks and 10 packaging
+tests. The suite covers group matching, old saved notes, optional titles,
+atomic note/ledger links, unlink/delete independence, scope safety, draft
+and conflict handling, same-root page navigation, and tooltip font restore.
+
+Live acceptance (use a backup of SavedVariables, with WoW closed; do not
+overwrite real data when rolling back to pre-7e code):
+
+- Open Notes & Exchange, drag either linked window, switch each page and
+  verify no third note window opens. Verify mouse input, dropdown and Escape.
+- Select logged-in character then another alt; verify implicit Self vs
+  recipient, class/armour/level caption, selected-character note list.
+- Write and save titled notes, title-only and multiline reminders, select
+  them from Display notes, search, edit and delete. Verify old saved notes,
+  scroll/caret, draft reopen and discard confirmation. Test reload.
+- Verify Global shows green; class, armour and profession scope options are
+  distinct; list sections separate character, matching groups and global.
+  Unknown metadata is not assumed; All notes still exposes every note.
+- Drop a bag item, check cursor return and no new ledger record until a
+  purpose is clicked. Test request for Self, send for selected alt, and
+  protection; attach note, reopen, unlink, delete and verify reservation
+  and quantities remain valid. Reject outgoing protected items.
+- Open Exchange items directly: verify the old request/queue/protection,
+  bulk-suggestion, stock and quantity controls; existing mail review and
+  final manual Send remain unchanged.
+- Verify larger Protected Quest Item line and warm glow-like shadow, linked
+  reason, no warning on unrelated items and no lingering altered font on
+  reused tooltip. Actual glow/font and all controls under Ellesmere and
+  native style need visual confirmation.
+- Verify existing item/recipe bookmarks, clickable map/NPC route, vendor
+  notes and Recipes page selections. Skills & Training functionality must
+  be unchanged. Check DataBroker, original viewer regressions and BugSack.
+
+Batch 7f will address full skin audit, optional ElvUI, waypoint editing,
+Shortest Path Forever fallback and focused Shift-click insertion. Batch 7g
+will address recipe catalogue coverage and weapon/shield upgrade audit.

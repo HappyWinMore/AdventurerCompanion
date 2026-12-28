@@ -236,3 +236,26 @@ has its own text baseline: clean fields sync on refresh, dirty drafts
 remain local, and a conflicting saved text change blocks a stale write.
 The existing AC.Exchange operations remain the persistence boundary.
 No new SavedVariables or global window mouse hooks are required.
+
+
+### Unified note workspace (Batch 7e)
+
+Supersedes the independent Adventure Notes shell and dual-editor routing
+described in the historical Batch 7c/7d sections. The viewer and a single
+attached workspace share a DIALOG-level drag group; Note editor, Display
+notes, Exchange items and Recipes are mutually exclusive child pages.
+`app.Notes.Frame` aliases the existing Exchange root for compatibility.
+Mail and Settings retain their independent foreground shells. Skills &
+Training remains its existing alternative attached drawer.
+
+`Data/NoteScopes.lua` defines validated audiences and conservative membership
+from recorded character metadata. The Exchange store remains schema 1 with
+optional title, audience and noteID reference fields. SaveNote validates the
+whole note/link update before mutating it. Ledger operations remain separate:
+stage a bag reference, explicitly choose request/outgoing/protection, then
+save an explanation. Deletion/unlink removes references without releasing
+reservations; removal of a ledger record leaves the note intact. No
+duplicated inventory, crafting or automatic sending is introduced.
+ProtectedTooltips styles only its own pooled warning line where supported
+and restores its original font/shadow on tooltip clear. DataBroker selects
+relevant notes; all account notes remain discoverable in the drawer.

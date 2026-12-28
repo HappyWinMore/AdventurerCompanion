@@ -33,7 +33,7 @@ class PackageTests(unittest.TestCase):
                 "Integrations/DataBroker.lua", "Integrations/Ellesmere.lua",
                 "Data/Items.lua", "Data/Inventory.lua", "Data/ExchangeStore.lua",
                 "Data/Exchange.lua", "UI/ExchangePanel.lua", "Integrations/ProtectedTooltips.lua",
-                "Data/Training.lua", "Data/Gear.lua", "Data/Recipes.lua", "Data/Upgrades.lua", "UI/UpgradeSlots.lua",
+                "Data/Training.lua", "Data/NoteScopes.lua", "Data/Gear.lua", "Data/Recipes.lua", "Data/Upgrades.lua", "UI/UpgradeSlots.lua",
                 "Data/MailStore.lua", "Data/MailPlan.lua", "Data/MailDispatch.lua",
                 "Integrations/MailClient.lua", "UI/MailPanel.lua",
                 "Data/Destinations.lua", "Data/NoteAttachments.lua", "Data/WeaponTrainers.lua",

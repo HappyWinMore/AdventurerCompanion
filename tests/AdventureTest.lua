@@ -343,10 +343,13 @@ return function(T)
         T.equal(#E.List("notes"),0); b:Fire("OnClick")
         T.equal(AC.App.Notes.Frame:IsShown(),true)
         local pane=AC.App.Notes.Frame
-        assert(m:FindText(pane,"Alt >")):Fire("OnClick") -- All -> Alternate
+        -- Set the intended alt in the common editor, then return to recipe view.
+        assert(m:FindVisibleText(pane,"Note editor")):Fire("OnClick")
+        m:ChooseDropdown(e.ACNoteGroup,ALT)
+        assert(m:FindVisibleText(pane,"Recipes")):Fire("OnClick")
         assert(m:FindText(pane,"Pattern: Leather Hood")):Fire("OnClick")
         T.equal(#E.List("notes"),0)
-        assert(m:FindText(pane,"Save as new note")):Fire("OnClick")
+        assert(m:FindVisibleText(pane,"Add to current note")):Fire("OnClick")
         local n=E.List("notes")[1]; assert(n)
         T.equal(n.context,ALT); T.equal(n.attachments[1].itemID,100); T.equal(m.purchases,0)
         T.equal(assert(m:FindText(pane,"Vendor")):IsShown(),true)
@@ -358,15 +361,14 @@ return function(T)
         assert(E.AddNote("Plain text"))
         e.SlashCmdList.AC("notes")
         local pane=AC.App.Notes.Frame
-        assert(m:FindText(pane,"All notes")):Fire("OnClick")
-        assert(m:FindText(pane,"My alt notes")):Fire("OnClick")
-        assert(m:FindText(pane,"Selected alt")):Fire("OnClick")
-        local b=assert(m:FindText(pane,"My recipes")); T.equal(b:IsShown(),true)
-        T.equal(assert(m:FindText(pane,"[1] Global recipe")):IsShown(),true)
-        local other=m:FindText(pane,"[1] Other alt")
-        T.equal(other==nil or not other:IsShown(),true)
-        local plain=m:FindText(pane,"Plain text")
-        T.equal(plain==nil or not plain:IsShown(),true)
+        assert(m:FindVisibleText(pane,"Display notes")):Fire("OnClick")
+        for _,caption in ipairs({"Selected character","All notes","My notes","Alt recipe notes"}) do
+            assert(m:FindVisibleText(pane,caption)):Fire("OnClick")
+        end
+        T.equal(assert(m:FindVisibleText(pane,"My recipe notes")):IsVisible(),true)
+        T.equal(assert(m:FindVisibleText(pane,"Global recipe")):IsVisible(),true)
+        T.equal(m:FindVisibleText(pane,"Other alt"),nil)
+        T.equal(m:FindVisibleText(pane,"Plain text"),nil)
     end)
     T.test("Notes: invalid false scope does not corrupt saved records",function()
         local _,_,_,E=setup()
@@ -417,7 +419,7 @@ return function(T)
         local input=e.ACAdventureNotesScroll.scrollChild
         -- The pane also contains a context label with the same text.
         local newButton
-        for _,child in ipairs(pane.children) do
+        for _,child in ipairs(e.ACNoteEditView.children) do
             if child.kind=="Button" and child.text=="New note" then newButton=child; break end
         end
         assert(newButton):Fire("OnClick")
@@ -443,7 +445,11 @@ return function(T)
         T.equal(n.text,"Other editor saved")
         T.equal(input:GetText(),"Original draft")
         T.equal(#n.attachments,1)
-        assert(m:FindText(AC.App.Notes.Frame,"* Other editor saved")):Fire("OnClick")
+        assert(m:FindVisibleText(AC.App.Notes.Frame,"Display notes")):Fire("OnClick")
+        -- Other alt scoped note: choose All notes.
+        assert(m:FindVisibleText(AC.App.Notes.Frame,"Selected character")):Fire("OnClick")
+        local row=assert(m:FindVisibleText(AC.App.Notes.Frame,ALT..": Other editor saved"))
+        row:Fire("OnClick"); row:Fire("OnClick")
         T.equal(input:GetText(),n.text)
         T.equal(m:ClickInput(input),true)
         T.equal(m:TypeText(" and revised"),true)

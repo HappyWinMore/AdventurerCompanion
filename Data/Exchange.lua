@@ -442,13 +442,97 @@ function E.SetVendorState(id,index,expected,state)
     return changed(r)
 end
 
+-- Note links refer to stable ledger record IDs, not raw item IDs. A link
+-- is informational only and does not create, remove or move physical items.
+function E.LinkedItems(id)
+    local result = {}
+    if not id then return result end
+    for _, kind in ipairs({"requests","outgoing","protected"}) do
+        for _, item in ipairs(E.List(kind)) do
+            if item.noteID == id then result[#result+1] = {kind=kind, record=item} end
+        end
+    end
+    return result
+end
+
+function E.NoteLabel(note)
+    return note and ((note.title and note.title ~= "" and note.title) or note.text) or ""
+end
+
+-- Atomic edit/create and optional association with an existing ledger row.
+-- All validation happens before allocation or changes; old schema remains
+-- valid (optional fields only). Never replace another note implicitly.
+function E.SaveNote(id, value, title, context, audience, linkKind, linkID, expected, attachment)
+    local data, err = AC.ExchangeStore.Get()
+    if not data then return nil, err end
+    local author, clean, heading = current(), text(value,true), text(title,true)
+    if clean=="" and heading and heading~="" then clean=heading end
+    if not author or not clean or clean=="" or not heading or #heading > 100 then
+        return nil, "Enter note text (up to 500 bytes) or a title (up to 100 bytes)."
+    end
+    if (context ~= nil and not character(context)) or not AC.NoteScopes.Valid(audience)
+        or (context ~= nil and audience ~= nil) then return nil, "Invalid note audience." end
+    local note = id and data.notes[id]
+    if id and not note then return nil, "Note no longer exists." end
+    if note and expected and (note.text ~= expected.text or note.title ~= expected.title
+        or note.context ~= expected.context or not AC.NoteScopes.Equal(note.audience, expected.audience)) then
+        return nil, "Saved note changed. Copy your draft and reopen the note."
+    end
+    for _, link in ipairs(E.LinkedItems(id)) do
+        if context ~= link.record.recipient or audience then
+            return nil, "Unlink item records before changing this note's audience."
+        end
+    end
+    local link
+    if linkKind or linkID then
+        link = linkKind ~= "notes" and kinds[linkKind] and data[linkKind][linkID]
+        if not link or not context or audience or link.recipient ~= context then
+            return nil, "Select a matching character item record to attach."
+        end
+        if link.noteID and link.noteID ~= id then return nil, "Item already has a note; open that note instead." end
+    end
+    local part
+    if attachment then
+        part = AC.NoteAttachments.Copy(attachment)
+        if not part then return nil, "Invalid note bookmark." end
+        part.discoveredBy=author
+        if not AC.NoteAttachments.Valid(part) or (note and #(note.attachments or {})>=AC.NoteAttachments.MAX) then
+            return nil,"Invalid bookmark or note already has six bookmarks."
+        end
+    end
+    if not note then
+        note, err = newRecord(data, "notes", {author=author})
+        if not note then return nil, err end
+    end
+    note.text, note.title, note.context, note.audience = clean, heading ~= "" and heading or nil, context, AC.NoteScopes.Copy(audience)
+    if part then
+        note.attachments=note.attachments or {}
+        note.attachments[#note.attachments+1]=part
+    end
+    stamp(note)
+    if link then link.noteID=note.id; stamp(link) end
+    return changed(note)
+end
+
+function E.UnlinkNote(kind,id,expectedID)
+    local data, err=AC.ExchangeStore.Get()
+    if not data then return nil,err end
+    local record=kind~="notes" and kinds[kind] and data[kind][id]
+    if not record or not expectedID or record.noteID~=expectedID then return nil,"Item note changed." end
+    record.noteID=nil; stamp(record)
+    return changed(record)
+end
+
 -- Optional character scope, independent of the attached item's profession.
 function E.SetNoteContext(id,context)
     local data, err = AC.ExchangeStore.Get()
     if not data then return nil, err end
     local r=data.notes[id]
     if not r or (context ~= nil and not character(context)) then return nil, "Invalid note or character." end
-    r.context=context
+    for _,link in ipairs(E.LinkedItems(id)) do
+        if link.record.recipient~=context then return nil,"Unlink item records before changing scope." end
+    end
+    r.context,r.audience=context,nil
     stamp(r)
     return changed(r)
 end
@@ -464,6 +548,9 @@ function E.Remove(kind, id)
     end
     if kind == "requests" and E.QueuedForRequest(record.recipient, record.itemID) > 0 then
         return nil, "Remove or reconcile matching outgoing queues before cancelling this request."
+    end
+    if kind == "notes" then
+        for _,link in ipairs(E.LinkedItems(id)) do link.record.noteID=nil; stamp(link.record) end
     end
     data[kind][id] = nil
     return changed(record)
