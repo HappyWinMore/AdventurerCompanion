@@ -59,6 +59,15 @@ note, use **Assign scope** to commit that change. A note is shared with all
 alts or assigned to one alt; to remind several specific alts independently,
 create separate scoped recipe notes. Save note edits explicitly.
 
+Click inside the bordered editor below the bookmarks, or choose New note
+to begin typing. The editor accepts multiple lines and scrolls with the
+caret. Escape releases keyboard focus; saving or hiding the editor also
+releases focus. A draft for the same note survives close/reopen during the
+session. Save before selecting another note, starting a new note or
+reloading. Text saved in Exchange updates a clean Adventure Notes field;
+a conflicting draft is preserved and cannot silently overwrite the newer
+saved text. Copy that draft and reselect the note to reconcile the edits.
+
 The compact bookmarks row is immediately above the note text. The visible
 type labels and icons are clickable.
 

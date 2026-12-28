@@ -16,7 +16,7 @@ return function(options)
         local o = setmetatable({ kind = kind, name = name, parent = parent,
             shown = true, scripts = {}, hooks = {}, events = {}, children = {},
             font = "mock-font", fontSize = 12,
-            mouseEnabled = kind == "Button" or kind == "CheckButton" or kind == "EditBox" },
+            mouseEnabled = kind == "Button" or kind == "CheckButton" },
             { __index = methods })
         if name then env[name] = o end
         if parent then table.insert(parent.children, o) end
@@ -73,6 +73,9 @@ return function(options)
     function methods:UnregisterEvent(event) self.events[event] = nil end
     function methods:UnregisterAllEvents() self.events = {} end
     function methods:IsShown() return self.shown end
+    function methods:IsVisible()
+        return self:IsShown() and (not self.parent or self.parent:IsVisible())
+    end
     function methods:Show()
         if not self.shown then self.shown = true; self:Fire("OnShow") end
     end
@@ -106,11 +109,30 @@ return function(options)
     function methods:GetEffectiveScale() return self.scale or 1 end
     function methods:GetWidth() return self.width or 1920 end
     function methods:SetHeight(value) self.height = value end
+    function methods:GetHeight() return self.height or 0 end
     function methods:SetScrollChild(child) self.scrollChild = child end
+    function methods:GetVerticalScroll() return self.verticalScroll or 0 end
+    function methods:GetVerticalScrollRange()
+        return math.max(0, (self.scrollChild and self.scrollChild:GetHeight() or 0) - self:GetHeight())
+    end
     function methods:SetVerticalScroll(value) self.verticalScroll = value end
     function methods:Enable() self.disabled = false end
     function methods:Disable() self.disabled = true end
-    function methods:ClearFocus() self.focused = false end
+    function methods:HasFocus() return mock.focusedEditBox == self end
+    function methods:SetFocus()
+        assert(self.kind == "EditBox" and self:IsVisible(), "Only visible edit boxes can receive focus")
+        if self:HasFocus() then return end
+        if mock.focusedEditBox then mock.focusedEditBox:ClearFocus() end
+        mock.focusedEditBox, self.focused = self, true
+        self:Fire("OnEditFocusGained")
+    end
+    function methods:ClearFocus()
+        local had = self:HasFocus()
+        if had then mock.focusedEditBox = nil end
+        self.focused = false
+        if had then self:Fire("OnEditFocusLost") end
+    end
+    function methods:SetTextInsets(...) self.textInsets = {...} end
     function methods:SetColorTexture(...) self.color = {...} end
     function methods:SetNumeric(value) self.numeric = value end
     function methods:SetMaxLetters(value) self.maxLetters = value end
@@ -136,7 +158,9 @@ return function(options)
     env.CreateFrame = function(kind, name, parent, template)
         local f = object(kind, name, parent)
         table.insert(mock.frames, f)
-        if template == "BasicFrameTemplateWithInset" then
+        if template == "InputBoxTemplate" then
+            f:EnableMouse(true)
+        elseif template == "BasicFrameTemplateWithInset" then
             f.CloseButton = object("Button", nil, f)
             f.CloseButton:SetScript("OnClick", function() f:Hide() end)
             f.Inset = object("Frame", nil, f)
@@ -283,6 +307,22 @@ return function(options)
             end
             if visible then f:Fire("OnUpdate", 0.016) end
         end
+    end
+    -- Simulate click-to-type rather than bypassing input with SetText.
+    -- A bare edit box requires explicit mouse handling in this fixture.
+    function mock:ClickInput(frame)
+        if not frame:IsVisible() or not frame:IsMouseEnabled() then return false end
+        frame:Fire("OnMouseDown", "LeftButton")
+        if frame.kind == "EditBox" and not frame:HasFocus() then frame:SetFocus() end
+        return true
+    end
+    function mock:TypeText(value)
+        local editor = self.focusedEditBox
+        if not editor or not editor:IsVisible() then return false end
+        local text = (editor:GetText() or "") .. value
+        if editor.maxLetters then text = text:sub(1, editor.maxLetters) end
+        editor:SetText(text)
+        return true
     end
     function mock:Dropdown()
         self.dropdown = {}

@@ -226,3 +226,13 @@ repeat-open calls raise without hiding or repositioning the window.
 AC.Windows.ApplyStrata restores owned shell strata after an optional
 Ellesmere skin callback. No input interception, recursive mouse scripts,
 or changes to external game/addon window strata are used.
+
+### Shared note editor (Batch 7d)
+
+UI/NoteEditor.lua owns the local ScrollFrame/EditBox, placeholder,
+explicit click-to-focus, focus release and caret scrolling for the two
+note views. It does not own persistent notes or window focus. Each view
+has its own text baseline: clean fields sync on refresh, dirty drafts
+remain local, and a conflicting saved text change blocks a stale write.
+The existing AC.Exchange operations remain the persistence boundary.
+No new SavedVariables or global window mouse hooks are required.

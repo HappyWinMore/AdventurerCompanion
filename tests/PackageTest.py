@@ -28,7 +28,7 @@ class PackageTests(unittest.TestCase):
             for path in (
                 "Core/Settings.lua", "Data/Syndicator.lua", "Data/Characters.lua",
                 "Data/Talents.lua", "Data/Professions.lua", "UI/SettingsWindow.lua",
-                "UI/CharacterViewer.lua", "UI/Windows.lua", "AdventurerCompanion.lua",
+                "UI/CharacterViewer.lua", "UI/Windows.lua", "UI/NoteEditor.lua", "AdventurerCompanion.lua",
                 "Data/Metadata.lua", "Core/Collection.lua", "Core/Commands.lua",
                 "Integrations/DataBroker.lua", "Integrations/Ellesmere.lua",
                 "Data/Items.lua", "Data/Inventory.lua", "Data/ExchangeStore.lua",

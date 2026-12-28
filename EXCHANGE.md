@@ -123,12 +123,18 @@ exchange state fails closed for these checks.
 
 ## Notes
 
-Choose **Notes** and **New note**. Type a short reminder (up to 500 UTF-8
-bytes) and **Save note**. Use the Global note/Selected alt option to attach
+Choose **Notes** and **New note**, or click inside the bordered text field
+labelled Click here to type a note. Type your reminder (up to 500 UTF-8
+bytes) and click **Save note**. Multiline text scrolls; Escape releases
+keyboard focus. Use the Global note/Selected alt option to attach
 optional character context when creating it. Every note is still visible to
 every alt. The author is the logged-in character when created. Select an
 existing note to edit its text; deletion requires two clicks. Unsaved edits
-are local to the panel, not automatically persisted.
+are local to the panel, not automatically persisted. Closing/reopening
+the same view retains the draft during the session. Save before changing
+tabs, selecting another note, starting a new note, or reloading. If the
+other Notes window has saved a different version, copy your draft and
+reselect the note before saving again; conflicting text is not overwritten.
 
 ## DataBroker
 

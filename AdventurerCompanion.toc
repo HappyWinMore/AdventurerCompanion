@@ -40,6 +40,7 @@ Integrations\ProtectedTooltips.lua
 UI\SettingsWindow.lua
 UI\CharacterViewer.lua
 UI\Windows.lua
+UI\NoteEditor.lua
 UI\ExchangePanel.lua
 UI\UpgradeSlots.lua
 UI\MailPanel.lua

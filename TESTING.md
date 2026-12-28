@@ -288,3 +288,40 @@ API references:
 - https://warcraft.wiki.gg/wiki/Frame_Strata
 - https://warcraft.wiki.gg/wiki/API:Frame_SetFrameStrata
 - https://warcraft.wiki.gg/wiki/API:Frame_Raise
+
+### Batch 7d — shared note editor and input hardening
+
+Expected baseline: 305 Lua tests and 10 Python packaging tests.
+Both Notes views now use the shared scrollable editor with explicit
+input-region mouse enablement and focus, placeholder and focus border.
+Offline tests cover click-to-type, New note focus, multiline input,
+blank-note validation, saving and loading, close/reopen draft retention,
+focus release when the parent hides, clean refresh and conflicting
+draft protection. A deliberately limited EditBox input simulation
+exercises the previously missing explicit mouse handling; it is not
+a reproduction of the WoW client's native focus/hit-testing engine.
+
+Live acceptance:
+
+- In Exchange > Notes, click New note, type two lines, click Save note,
+  select it again and check both lines. Click the text and edit it.
+- Open Bookmarks, repeat using its own New note and editor. Click
+  anywhere inside the empty field; verify caret and keyboard input.
+- Type enough lines to scroll; ensure the caret remains visible, the
+  bookmarks row stays clickable and mouse input on adjacent controls
+  still works. Escape should release text focus; closing the window
+  must return input to the game. Reopen the same note to check its draft.
+- Edit a saved note in both windows, then save one and attempt the
+  conflicting save in the other: do not silently overwrite saved text.
+  Copy the conflicting draft before reselecting.
+- Save a note with bookmarks, reload and check that the text, scope
+  and bookmarks survive. Confirm BugSack is clean.
+- Unsaved drafts are not persisted across reloads or character changes.
+  Save before changing note, tab or starting a new note.
+- Verify normal and Ellesmere skins, including clickable controls,
+  linked dragging and standalone foreground from Batch 7c.
+
+API references:
+- https://warcraft.wiki.gg/wiki/API_Frame_EnableMouse
+- https://warcraft.wiki.gg/wiki/API_EditBox_SetMultiLine
+- https://warcraft.wiki.gg/wiki/UIHANDLER_OnCursorChanged

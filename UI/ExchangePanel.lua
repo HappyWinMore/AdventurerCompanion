@@ -96,6 +96,7 @@ function AC.ExchangePanel.Attach(app)
     local tabs, cells, noteRows = {}, {}, {}
     local visibleRecords = {}
     local refresh, selectRecord, dropItem, switchMode
+    local noteScroll, noteBox, noteEditor
     local api = { Frame = frame, Title = title }
 
     local function status(message)
@@ -149,6 +150,7 @@ function AC.ExchangePanel.Attach(app)
         selectedID, pendingConfirmation = nil, nil
         noteContext = false
         refresh(true)
+        noteBox:SetFocus()
     end)
     local noteScope = button(frame, "Global note", 150, 135, -88, function() end)
     noteScope:SetScript("OnClick", function()
@@ -173,25 +175,8 @@ function AC.ExchangePanel.Attach(app)
     local remove = button(frame, "Remove", 118, 249, -373, function() end)
     local action = button(frame, "Record received", 165, 15, -407, function() end)
     local queueRequest = button(frame, "Queue to requester", 180, 197, -407, function() end)
-    local noteScroll = CreateFrame("ScrollFrame", "ACExchangeNoteScroll", frame, "UIPanelScrollFrameTemplate")
+    noteScroll, noteBox, noteEditor = AC.NoteEditor.Create(frame, "ACExchangeNoteScroll", WIDTH - 57, 53)
     noteScroll:SetPoint("TOPLEFT", 17, -375)
-    noteScroll:SetSize(WIDTH - 57, 53)
-    local noteBox = CreateFrame("EditBox", nil, noteScroll)
-    noteBox:SetSize(WIDTH - 57, 53)
-    noteBox:SetFontObject("GameFontHighlight")
-    noteBox:SetMultiLine(true)
-    noteBox:SetAutoFocus(false)
-    noteBox:SetMaxLetters(500)
-    noteBox:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
-    noteBox:SetScript("OnTextChanged", function(self)
-        local value = self:GetText() or ""
-        local lines = 1
-        for line in (value .. "\n"):gmatch("(.-)\n") do
-            lines = lines + math.max(1, math.ceil(#line / 48))
-        end
-        self:SetHeight(math.max(53, lines * 16))
-    end)
-    noteScroll:SetScrollChild(noteBox)
     noteScroll:Hide()
     local saveNote = button(frame, "Save note", 122, 15, -430, function() end)
     local removeNote = button(frame, "Remove", 125, 146, -430, function() end)
@@ -333,8 +318,9 @@ function AC.ExchangePanel.Attach(app)
             detail:SetText(record and ("By: " .. plain(record.author) .. (record.context and (" | For: " .. plain(record.context)) or " | All alts"))
                 or "Write a note visible to all your characters.")
             if resetInput then
-                noteBox:SetText(record and record.text or "")
-                noteScroll:SetVerticalScroll(0)
+                noteEditor.Reset(record and record.text or "")
+            else
+                noteEditor.Sync(record and record.text or "")
             end
             return
         end
@@ -597,9 +583,15 @@ function AC.ExchangePanel.Attach(app)
     saveNote:SetScript("OnClick", function()
         local record = currentRecord()
         local saved, err
-        if record then saved, err = E.EditNote(record.id, noteBox:GetText())
+        if record then
+            if not noteEditor.CanSave(record.text) then
+                status("Note changed in the other window. Copy your draft, then select the note again.")
+                return
+            end
+            saved, err = E.EditNote(record.id, noteBox:GetText())
         elseif noteContext and not app.GetSelectedKey() then status("Select an alt for this note."); return
         else saved, err = E.AddNote(noteBox:GetText(), noteContext and app.GetSelectedKey() or nil) end
+        if saved then noteBox:ClearFocus() end
         result(saved, err, "Shared note saved.")
     end)
     saveQuestNote:SetScript("OnClick", function()
@@ -616,7 +608,7 @@ function AC.ExchangePanel.Attach(app)
         if app.Training then app.Training.Frame:Hide() end
         anchor()
         toggle:SetText("Exchange <")
-        refresh(true)
+        refresh(mode ~= "notes")
     end)
     frame:SetScript("OnHide", function()
         resetConfirm()
@@ -625,7 +617,10 @@ function AC.ExchangePanel.Attach(app)
     end)
     frame.CloseButton:SetScript("OnClick", function() frame:Hide() end)
     viewer:HookScript("OnShow", function()
-        if frame:IsShown() then anchor(); refresh(true) end
+        if frame:IsShown() then anchor(); refresh(mode ~= "notes") end
+    end)
+    viewer:HookScript("OnHide", function()
+        noteBox:ClearFocus()
     end)
     app.SubscribeSelectionChanged(function()
         if frame:IsShown() and viewer:IsShown() then

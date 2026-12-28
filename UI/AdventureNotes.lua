@@ -41,17 +41,8 @@ function AC.AdventureNotes.Create(app)
     local refresh,selectNote
     local rows,bookmarks,visible={},{},{}
     local function message(s) status:SetText(plain(s)) end
-    local scroll=CreateFrame("ScrollFrame","ACAdventureNotesScroll",frame,"UIPanelScrollFrameTemplate")
-    scroll:SetPoint("TOPLEFT",222,-236); scroll:SetSize(385,91)
-    local noteBox=CreateFrame("EditBox",nil,scroll)
-    noteBox:SetSize(385,91); noteBox:SetMultiLine(true); noteBox:SetAutoFocus(false)
-    noteBox:SetFontObject("GameFontHighlight"); noteBox:SetMaxLetters(500)
-    noteBox:SetScript("OnTextChanged",function(self)
-        local text=self:GetText() or ""
-        self:SetHeight(math.max(91,math.ceil(#text/40)*16))
-    end)
-    noteBox:SetScript("OnEscapePressed",function(self) self:ClearFocus() end)
-    scroll:SetScrollChild(noteBox)
+    local scroll,noteBox,noteEditor=AC.NoteEditor.Create(frame,"ACAdventureNotesScroll",385,91)
+    scroll:SetPoint("TOPLEFT",222,-236)
 
     local itemBox=CreateFrame("EditBox",nil,frame,"InputBoxTemplate")
     itemBox:SetPoint("TOPLEFT",225,-405); itemBox:SetSize(200,25)
@@ -67,10 +58,10 @@ function AC.AdventureNotes.Create(app)
     end
     local function newDraft()
         selected,index,confirmation=nil,nil,nil
-        noteBox:SetText(""); scroll:SetVerticalScroll(0)
+        noteEditor.Reset("")
         refresh(false)
     end
-    button(frame,"New note",15,-30,90,function() mode="notes"; newDraft() end)
+    button(frame,"New note",15,-30,90,function() mode="notes"; newDraft(); noteBox:SetFocus() end)
     local filterBtn=button(frame,"All notes",110,-30,110,function()
         filter=filter=="all" and "current" or filter=="current" and "selected"
             or filter=="selected" and "currentRecipe" or filter=="currentRecipe" and "selectedRecipe" or "all"
@@ -167,9 +158,15 @@ function AC.AdventureNotes.Create(app)
     button(frame,"Save note",220,-333,110,function()
         local text=noteBox:GetText()
         local ok,err
-        if note() then ok,err=E.EditNote(selected,text)
+        local n=note()
+        if n then
+            if not noteEditor.CanSave(n.text) then
+                message("Note changed in the other window. Copy your draft, then select the note again.")
+                return
+            end
+            ok,err=E.EditNote(selected,text)
         else ok,err=E.AddNote(text,scope) end
-        if ok then selected=ok.id; index=nil end
+        if ok then selected=ok.id; index=nil; noteEditor.Reset(ok.text); noteBox:ClearFocus() end
         refresh(false); message(ok and "Note saved." or err)
     end)
     button(frame,"Delete note",335,-333,112,function()
@@ -193,7 +190,7 @@ function AC.AdventureNotes.Create(app)
             if type(text)~="string" or not text:match("%S") then text=a.name end
             ok,err=E.AddNote(text,scope,a)
         end
-        if ok then selected=ok.id; index=#(ok.attachments or {}); if not n then noteBox:SetText(ok.text) end; scope=ok.context end
+        if ok then selected=ok.id; index=#(ok.attachments or {}); if not n then noteEditor.Reset(ok.text) end; scope=ok.context end
         confirmation=nil; refresh(false); message(ok and "Bookmark saved." or err)
     end
     local function capture(nearby)
@@ -260,11 +257,12 @@ function AC.AdventureNotes.Create(app)
 
     selectNote=function(n)
         selected,index,scope,confirmation=n.id,nil,n.context,nil
-        noteBox:SetText(n.text); scroll:SetVerticalScroll(0); refresh(false)
+        noteEditor.Reset(n.text); refresh(false)
     end
     refresh=function(resetText)
         local n=note()
-        if selected and not n then selected,index=nil,nil; noteBox:SetText("") end
+        if selected and not n then selected,index=nil,nil end
+        noteEditor.Sync(n and n.text or "")
         local lists,why={},nil
         if mode=="vendor" then lists,why=R.MerchantItems()
         elseif mode=="recipe" then lists,why=R.Known()
@@ -333,7 +331,7 @@ function AC.AdventureNotes.Create(app)
             candidateText:SetText(candidate and plain(candidate.name) or plain(why or "Choose a recipe."))
             createRecipe:Show(); addRecipe:Show(); allow(createRecipe,candidate); allow(addRecipe,candidate and n and scope==n.context)
         end
-        if resetText and n then noteBox:SetText(n.text) end
+        if resetText and n then noteEditor.Reset(n.text) end
     end
     searchBox:SetScript("OnTextChanged",function() page,candidate,confirmation=1,nil,nil; if frame:IsShown() then refresh(false) end end)
     searchBox:SetScript("OnEnterPressed",function(self) self:ClearFocus() end)
@@ -344,14 +342,21 @@ function AC.AdventureNotes.Create(app)
     local function open(noteID,vendor)
         if noteID then
             local n=E.Get("notes",noteID)
-            if n then mode,filter="notes","all"; searchBox:SetText(""); selectNote(n) end
+            if n then
+                mode,filter="notes","all"; searchBox:SetText("")
+                -- A repeat Bookmarks open should not discard the current edit.
+                if selected~=n.id then selectNote(n) else noteEditor.Sync(n.text) end
+            end
         elseif vendor then
             mode,page,candidate,confirmation="vendor",1,nil,nil
             selected,index=nil,nil
-            scope=nil; noteBox:SetText(""); searchBox:SetText("")
+            scope=nil; noteEditor.Reset(""); searchBox:SetText("")
         end
         AC.Windows.ShowStandalone(frame); refresh(false)
     end
+    frame:HookScript("OnHide",function()
+        noteBox:ClearFocus(); searchBox:ClearFocus(); itemBox:ClearFocus()
+    end)
     E.Subscribe(function() if frame:IsShown() then confirmation=nil; refresh(false) end end)
     app.SubscribeSelectionChanged(function() if frame:IsShown() then refresh(false) end end)
     local events=CreateFrame("Frame")
