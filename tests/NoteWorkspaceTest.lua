@@ -161,7 +161,7 @@ return function(T)
         assert(m:FindVisibleText(e.ACExchangeFrame,"Global notes (1)"))
         assert(m:FindVisibleText(e.ACExchangeFrame,"Mine"))
         T.equal(m:FindVisibleText(e.ACExchangeFrame,"Other"),nil)
-        click(m,e,"Selected character")
+        click(m,e,"Relevant notes")
         assert(m:FindVisibleText(e.ACExchangeFrame,"Character notes (2)"))
         assert(m:FindVisibleText(e.ACExchangeFrame,"Group notes (2)"))
         local lines={}
@@ -220,7 +220,7 @@ return function(T)
     T.test("7e: link from existing record via ledger; cancel link preserves item and draft",function()
         local m,e,AC,E=setup()
         local p=assert(E.AddProtection(ALT,100,2,"Older explanation"))
-        AC.App.Exchange.OpenItems("protected",p.id)
+        AC.App.Notes.Open(); m:Dropdown()[1].func(); AC.App.Exchange.OpenItems("protected",p.id)
         click(m,e,"Add item note")
         T.equal(AC.App.Exchange.GetMode(),"notes")
         T.equal(e.ACAdventureNotesScroll.scrollChild:GetText(),"Older explanation")
@@ -234,7 +234,7 @@ return function(T)
         AC.App.Notes.Open()
         local note=e.ACAdventureNotesScroll.scrollChild
         e.ACNoteTitle:SetText("Working title"); note:SetText("Draft")
-        click(m,e,"Display notes"); click(m,e,"Exchange items"); click(m,e,"Recipes"); click(m,e,"Note editor")
+        click(m,e,"Display notes"); click(m,e,"Notes & items"); click(m,e,"Manage items"); click(m,e,"Patterns"); click(m,e,"Notes & items")
         T.equal(note:GetText(),"Draft"); T.equal(e.ACNoteTitle:GetText(),"Working title")
         click(m,e,"New note"); T.equal(note:GetText(),"Draft")
         click(m,e,"New note"); T.equal(note:GetText(),""); T.equal(#E.List("notes"),0)
@@ -299,4 +299,167 @@ return function(T)
         T.equal(E.Get("notes",p.noteID).text,"Extra detail")
     end)
 
+
+    local function dbFixture(m,e)
+        local items={
+            [100]={id=100,name="Pattern: Leather Hood",class=9,subclass=1,icon=123},
+            [101]={id=101,name="Pattern: Linen Cloak",class=9,subclass=2,icon=124},
+            [102]={id=102,name="Not a recipe",class=4,subclass=1},
+            [103]={id=103,name="Recipe: No location",class=9,subclass=5},
+        }
+        e.ForeverDB={vend={[100]={1,1,2},[101]={2},[102]={2},[103]={3},[999]={1}}}
+        e.ForeverDBAPI={VERSION=1,SCHEMA=1,GetItem=function(id) return items[id] end,
+            GetNPC=function(id) return {name=({[1]="Leather Vendor",[2]="Cloth Vendor",[3]="Unknown Vendor"})[id],friendTo="H"} end,
+            Spots=function(key)
+                if key=="c1" then return {map={[1454]={412,623},[1456]={850,100}}} end
+                if key=="c2" then return {map={[1454]={450,500}}} end
+                return {map={[1454]={-5,100}}}
+            end}
+        e.C_Map={GetMapInfo=function(id) return {name=id==1454 and "Orgrimmar" or "Thunder Bluff"} end}
+    end
+    T.test("AC-005: no right character dropdown; selected alt header and list use class colour",function()
+        local m,e,AC,E=setup()
+        e.RAID_CLASS_COLORS.PALADIN={r=1,g=.5,b=.7}
+        AC.App.Notes.Open()
+        T.equal(e.ACNoteGroup:IsShown(),false)
+        T.equal(m:FindVisibleText(e.ACExchangeFrame,"Exchange items"),nil)
+        assert(m:FindVisibleText(e.ACExchangeFrame,"Manage items"))
+        m:Dropdown()[1].func()
+        local heading=assert(m:FindVisibleText(e.ACNoteEditView,ALT.." · Lv 7 · Mail"))
+        T.equal(heading.color[2],.5)
+        click(m,e,"Display notes")
+        local title=assert(m:FindVisibleText(e.ACNoteListView,"Notes for "..ALT))
+        T.equal(title.color[3],.7)
+        m:Dropdown()[2].func()
+        title=assert(m:FindVisibleText(e.ACNoteListView,"Notes for "..SELF.." (Self)"))
+        T.equal(title.color[2],1)
+    end)
+    T.test("AC-005: changing alt resets clean note and protects dirty drafts by recipient",function()
+        local m,e,AC,E=setup()
+        local n=assert(E.SaveNote(nil,"Old text","Old title",SELF))
+        AC.App.Notes.Open(n.id)
+        e.ACAdventureNotesScroll.scrollChild:SetText("Self draft")
+        m:Dropdown()[1].func()
+        T.equal(e.ACAdventureNotesScroll.scrollChild:GetText(),"")
+        e.ACAdventureNotesScroll.scrollChild:SetText("Alt text")
+        click(m,e,"Save note")
+        T.equal(E.List("notes")[2].context,ALT)
+        m:Dropdown()[2].func()
+        T.equal(e.ACAdventureNotesScroll.scrollChild:GetText(),"Self draft")
+        T.equal(e.ACNoteTitle:GetText(),"Old title")
+        click(m,e,"Save note"); T.equal(n.text,"Self draft")
+        m:Dropdown()[1].func()
+        T.equal(e.ACAdventureNotesScroll.scrollChild:GetText(),"")
+        T.equal(n.context,SELF)
+    end)
+    T.test("AC-005: inclusions immediately show selected character records even without note links",function()
+        local m,e,AC,E=setup()
+        assert(E.AddProtection(ALT,100,2))
+        assert(E.AddRequest(101,1))
+        AC.App.Notes.Open()
+        assert(m:FindVisibleText(e.ACExchangeFrame,"Inclusions (1)"))
+        m:Dropdown()[1].func()
+        assert(m:FindVisibleText(e.ACExchangeFrame,"Inclusions (1)"))
+        local found
+        local function search(f)
+            if f.entry and f.entry.record.itemID==100 then found=f end
+            for _,c in ipairs(f.children) do search(c) end
+        end
+        search(e.ACNoteEditView);assert(found)
+        found:Fire("OnClick")
+        T.equal(AC.App.Exchange.GetMode(),"protected")
+        T.equal(AC.App.Exchange.GetVisibleRecords()[1].recipient,ALT)
+    end)
+    T.test("AC-005: ForeverDB catalogue includes multiple vendors and zones; no merchant needed",function()
+        local m,e,AC,E=setup(dbFixture)
+        local rows=AC.AdventureRecipes.Catalogue()
+        T.equal(#rows,5) -- three leather, one cloth, one missing coordinates
+        local a=assert(rows[1])
+        T.equal(a.itemID,100); T.equal(a.vendorName,"Cloth Vendor")
+        T.equal(a.destination.x,.45); T.equal(a.destination.method,"vendor")
+        local missing=rows[#rows]; T.equal(missing.itemID,103); T.equal(missing.destination,nil)
+        local copy=assert(AC.AdventureRecipes.CatalogueBookmark(a))
+        T.equal(copy.destination.npcID,2); T.equal(AC.NoteAttachments.Valid(copy),true)
+        T.equal(copy.catalogue,nil)
+    end)
+    T.test("AC-005: Patterns follows left selection and filters saved professions; Waypoint explicitly routes",function()
+        local m,e,AC,E=setup(dbFixture)
+        local route
+        e.Polestar={Nav={API={version=1,Navigate=function(_,map,x,y,title) route={map,x,y,title};return true end,Cancel=function() return true end}}}
+        AC.App.Notes.Open(); m:Dropdown()[3].func()
+        T.equal(AC.App.GetSelectedKey(),THIRD)
+        click(m,e,"Patterns")
+        assert(m:FindVisibleText(e.ACExchangeFrame,THIRD.." • 1 results | 1/1"))
+        local row=assert(m:FindVisibleText(e.ACExchangeFrame,"Pattern: Linen Cloak\nCloth Vendor • Orgrimmar"))
+        row:Fire("OnClick"); T.equal(route,nil)
+        click(m,e,"Waypoint"); T.equal(route[1],1454); T.equal(route[2],.45)
+        click(m,e,"Save as new note")
+        local n=assert(E.List("notes")[1]); T.equal(n.context,THIRD); T.equal(n.attachments[1].destination.method,"vendor")
+        click(m,e,"Patterns"); click(m,e,"Alt professions")
+        assert(m:FindVisibleText(e.ACExchangeFrame,THIRD.." • 5 results | 1/1"))
+        e.ACRecipeSearch:SetText("thunder bluff")
+        assert(m:FindVisibleText(e.ACExchangeFrame,THIRD.." • 1 results | 1/1"))
+        m:Dropdown()[1].func()
+        assert(m:FindVisibleText(e.ACExchangeFrame,ALT.." • 0 results | 1/1"))
+    end)
+    T.test("AC-005: missing or incompatible database remains optional and nonfatal",function()
+        local m,e,AC=setup()
+        local rows,why=AC.AdventureRecipes.Catalogue()
+        T.equal(#rows,0); assert(why:find("ForeverDB",1,true))
+        e.ForeverDB={vend={}}; e.ForeverDBAPI={VERSION=999,SCHEMA=1}
+        rows,why=AC.AdventureRecipes.Catalogue();T.equal(#rows,0); assert(why:find("unsupported",1,true))
+        AC.App.Notes.Open(); click(m,e,"Patterns")
+        assert(m:FindVisibleText(e.ACExchangeFrame,"At vendor"))
+        click(m,e,"At vendor")
+        assert(m:FindVisibleText(e.ACExchangeFrame,"Open the vendor window first."))
+    end)
+    T.test("AC-005: Shortest Path Forever v1/v2 route priority and owner cancellation",function()
+        local m,e,AC=setup(dbFixture)
+        local a=AC.AdventureRecipes.Catalogue()[1]
+        local sp,tt,cancel=0,0,nil
+        e.ShortestPathForever={API={version=2,Navigate=function(o,map,x,y,title)
+            T.equal(o,"AdventurerCompanion");T.equal(map,1454);sp=sp+1;return true
+        end,Cancel=function(o) cancel=o;return true end}}
+        e.TomTom={AddWaypoint=function() tt=tt+1;return {} end,RemoveWaypoint=function() end}
+        e.Polestar={Nav={API={version=1,Navigate=function() return true end,Cancel=function() return true end}}}
+        T.equal(AC.Navigation.Go(a.destination),"Polestar"); T.equal(sp,0)
+        e.Polestar=nil
+        T.equal(AC.Navigation.Go(a.destination),"Shortest Path Forever"); T.equal(sp,1);T.equal(tt,0)
+        assert(AC.Navigation.Cancel()); T.equal(cancel,"AdventurerCompanion")
+        e.ShortestPathForever.API.version=1
+        T.equal(AC.Navigation.Go(a.destination),"Shortest Path Forever")
+        e.ShortestPathForever.API.Navigate=function() return false end
+        T.equal(AC.Navigation.Go(a.destination),"TomTom");T.equal(tt,1)
+    end)
+
+    T.test("AC-005: other-alt notes in account overview cannot be edited or retargeted from right",function()
+        local m,e,AC,E=setup()
+        local n=assert(E.SaveNote(nil,"Keep","Other",ALT))
+        AC.App.Notes.Open()
+        click(m,e,"Display notes")
+        click(m,e,"Relevant notes")
+        local row
+        for _,b in ipairs(e.ACNoteList_character.scrollChild.children) do
+            if b.record==n then row=b end
+        end
+        assert(row):Fire("OnClick")
+        T.equal(AC.App.GetSelectedKey(),SELF)
+        T.equal(AC.App.Exchange.GetMode(),"list")
+        T.equal(n.context,ALT)
+        m:Dropdown()[1].func()
+        click(m,e,"Other")
+        T.equal(AC.App.Exchange.GetMode(),"notes")
+        T.equal(e.ACAdventureNotesScroll.scrollChild:GetText(),"Keep")
+    end)
+    T.test("AC-005: Shortest Path owner guard does not override another active journey",function()
+        local m,e,AC=setup(dbFixture)
+        local a=AC.AdventureRecipes.Catalogue()[1]
+        local calls=0
+        e.ShortestPathForever={API={version=2,Active=function() return true end,CurrentStop=function() return nil end,
+            Navigate=function() calls=calls+1;return true end,Cancel=function() error("not ours") end}}
+        e.TomTom={AddWaypoint=function() calls=calls+1;return {} end,RemoveWaypoint=function() end}
+        T.equal(AC.Navigation.Go(a.destination),nil)
+        T.equal(calls,0)
+        assert(AC.Navigation.Cancel())
+    end)
 end

@@ -21,7 +21,7 @@ function A.Valid(a)
             or type(a.itemLink)~="string" or #a.itemLink>1024 then return false end
         if a.kind=="item" then return a.destination==nil end
         return D.Text(a.profession) and (a.professionID==nil or positive(a.professionID))
-            and (a.destination==nil or (D.Valid(a.destination) and a.destination.method=="nearby"))
+            and (a.destination==nil or (D.Valid(a.destination) and (a.destination.method=="nearby" or a.destination.method=="vendor")))
             and (a.state=="outstanding" or a.state=="completed" or a.state=="dismissed")
             and (a.price==nil or number(a.price,0)) and (a.stock==nil or number(a.stock,-1))
             and (a.pack==nil or positive(a.pack)) and (a.observed==nil or positive(a.observed))

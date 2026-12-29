@@ -66,6 +66,7 @@ function AC.AdventureNotes.Create(app)
     local selected,context,audience,scopeType,index,pendingLink,stagedItem
     local baseline,confirmation
     local dirtyScope=false
+    local drafts={} -- session only; never retarget a dirty character note
     local refresh,selectNote,resetDraft,canReplace,save,append
     local currentKey=AC.Characters.GetCurrentKey
     local function note() return selected and E.Get("notes",selected) end
@@ -78,6 +79,16 @@ function AC.AdventureNotes.Create(app)
         return key..(key==currentKey() and " (Self)" or "")
     end
 
+    local function classColor(key)
+        local c=key and AC.Syndicator.GetCharacters()[key]
+        local class=type(c)=="table" and type(c.details)=="table" and c.details.className
+        local color=class and _G.RAID_CLASS_COLORS and _G.RAID_CLASS_COLORS[class]
+        return color and color.r or 1,color and color.g or .82,color and color.b or .4
+    end
+    local function coloredName(key)
+        local r,g,b=classColor(key)
+        return string.format("|cff%02x%02x%02x%s|r",math.floor(r*255+.5),math.floor(g*255+.5),math.floor(b*255+.5),plain(key))
+    end
     local identity=label(editor,15,-7,370,21,"GameFontNormal")
     local titleLabel=label(editor,15,-67,75,20); titleLabel:SetText("Description")
     local titleBox=input(editor,"ACNoteTitle",99,-62,402,100)
@@ -96,7 +107,7 @@ function AC.AdventureNotes.Create(app)
         end
         scopeType=kind; dirtyScope=true; confirmation=nil
         if kind=="character" then
-            context=context or (note() and note().context) or app.GetSelectedKey()
+            context=app.GetSelectedKey()
             audience=nil
         elseif kind=="global" then context,audience=nil,nil
         else context=nil; audience={kind=kind,value=S.Groups[kind][1]} end
@@ -109,22 +120,13 @@ function AC.AdventureNotes.Create(app)
     end,chooseScope)
     groupDD=dropdown(editor,"ACNoteGroup",229,-27,230,function()
         local out={}
-        if scopeType=="character" then
-            local keys={}
-            for key in pairs(AC.Syndicator.GetCharacters()) do keys[#keys+1]=key end
-            table.sort(keys)
-            for _,key in ipairs(keys) do out[#out+1]={label=ownCaption(key),value=key} end
-        elseif S.Groups[scopeType] then
+        if S.Groups[scopeType] then
             for _,v in ipairs(S.Groups[scopeType]) do out[#out+1]={label=S.Label({kind=scopeType,value=v}),value=v} end
         end
         return out
     end,function(v)
-        if scopeType=="character" then
-            if (stagedItem and context~=v) or (pendingLink and pendingLink.recipient~=v) or (#E.LinkedItems(selected)>0 and context~=v) then
-                message("Unlink item records before choosing a different character."); return
-            end
-            context=v
-        else audience={kind=scopeType,value=v} end
+        if not S.Groups[scopeType] then return end
+        audience={kind=scopeType,value=v}
         dirtyScope=true; confirmation=nil; refresh()
     end)
     local function isDirty()
@@ -258,7 +260,9 @@ function AC.AdventureNotes.Create(app)
     end)
     local inclusions=CreateFrame("Frame",nil,editor)
     inclusions:SetPoint("TOPLEFT",0,-337); inclusions:SetSize(520,89)
-    local inclusionText=label(inclusions,15,0,285,18,"GameFontNormal")
+    local inclusionText=label(inclusions,15,0,160,18,"GameFontNormal")
+    local manage=button(inclusions,"Manage items",182,-1,141,function() app.Exchange.OpenItems(context==currentKey() and "requests" or "outgoing") end)
+    manage:SetSize(141,19)
     local suggest=button(inclusions,"Suggest from bags",326,-1,179,function()
         if pendingLink or stagedItem then message("Finish or clear the pending item first.");return end
         if context~=app.GetSelectedKey() or context==currentKey() then message("Select the recipient alt in the viewer first.");return end
@@ -266,6 +270,16 @@ function AC.AdventureNotes.Create(app)
     end)
     suggest:SetSize(179,19)
     local itemSlots,linked={},{}
+    local function characterItems()
+        local rows={}
+        if not context or context~=app.GetSelectedKey() then return rows end
+        for _,kind in ipairs({"requests","outgoing","protected"}) do
+            for _,r in ipairs(E.List(kind,context)) do
+                rows[#rows+1]={kind=kind,record=r,pending=pendingLink and pendingLink.kind==kind and pendingLink.id==r.id}
+            end
+        end
+        return rows
+    end
     local itemPage=1
     local function stage()
         if scopeType~="character" or not context then message("Select a character audience first."); return end
@@ -273,7 +287,7 @@ function AC.AdventureNotes.Create(app)
         local item,why=AC.Items.TakeCursor()
         if not item then message(why);return end
         stagedItem=item
-        itemPage=math.max(1,math.ceil((#E.LinkedItems(selected)+1)/8))
+        itemPage=math.max(1,math.ceil((#characterItems()+1)/8))
         refresh(); message("Choose Request, Send or Protect for this item. Nothing has been queued yet.")
     end
     for i=1,8 do
@@ -297,7 +311,7 @@ function AC.AdventureNotes.Create(app)
             GameTooltip:SetOwner(self,"ANCHOR_RIGHT")
             if self.entry then
                 GameTooltip:SetHyperlink(self.entry.record.itemLink)
-                GameTooltip:AddLine(self.entry.staged and "Staged only — choose item purpose" or ("Linked "..self.entry.kind.." record — click to inspect"),1,.82,0,true)
+                GameTooltip:AddLine(self.entry.staged and "Staged only — choose item purpose" or ((self.entry.record.noteID and "Note attached · " or "")..self.entry.kind.." — click to review"),1,.82,0,true)
             else GameTooltip:SetText("Drop an item here, then choose a purpose") end
             GameTooltip:Show()
         end)
@@ -323,7 +337,7 @@ function AC.AdventureNotes.Create(app)
         for _,r in ipairs(E.List(kind,context,kind=="outgoing" and current or nil)) do
             if r.itemID==item.itemID and (kind~="outgoing" or r.itemKey==item.itemKey) then record=r;break end
         end
-        if record and record.noteID and record.noteID~=selected then message("Item already has a note. Open it in Exchange items.");return end
+        if record and record.noteID and record.noteID~=selected then message("Item already has a note. Open its inclusion to review.");return end
         if not record then
             if kind=="requests" then record,why=E.AddRequest(item,1)
             elseif kind=="outgoing" then record,why=E.AddOutgoing(context,item,1)
@@ -343,8 +357,8 @@ function AC.AdventureNotes.Create(app)
     local listKey=label(list,15,-8,490,23,"GameFontNormal")
     local search=input(list,"ACNoteSearch",19,-34,245,100)
     local filter="selected"
-    local filterBtn=button(list,"Selected character",274,-34,231,function()
-        filter=({selected="all",all="current",current="selectedRecipe",selectedRecipe="currentRecipe",currentRecipe="selected"})[filter]
+    local filterBtn=button(list,"Relevant notes",274,-34,231,function()
+        filter=({selected="all",all="selectedRecipe",selectedRecipe="selected"})[filter]
         refresh()
     end)
     local sections={}
@@ -365,10 +379,11 @@ function AC.AdventureNotes.Create(app)
         return false
     end
     local function drawList()
-        local key=(filter=="current" or filter=="currentRecipe") and currentKey() or app.GetSelectedKey()
-        local all=filter=="all"; local only=filter=="currentRecipe" or filter=="selectedRecipe"
+        local key=app.GetSelectedKey()
+        local all=filter=="all"; local only=filter=="selectedRecipe"
         listKey:SetText(all and "All account notes" or "Notes for "..plain(ownCaption(key)))
-        filterBtn:SetText(({selected="Selected character",all="All notes",current="My notes",selectedRecipe="Alt recipe notes",currentRecipe="My recipe notes"})[filter])
+        if all then listKey:SetTextColor(1,.82,.4) else listKey:SetTextColor(classColor(key)) end
+        filterBtn:SetText(({selected="Relevant notes",all="Account overview",selectedRecipe="Recipe notes"})[filter])
         local query=(search:GetText() or ""):lower()
         local groups={character={},group={},global={}}
         for _,n in ipairs(E.List("notes")) do
@@ -381,6 +396,9 @@ function AC.AdventureNotes.Create(app)
             local section=sections[kind]
             local labelText=({character="Character notes",group="Group notes",global="Global notes"})[kind]
             section.heading:SetText(labelText.." ("..#group..")")
+            if kind=="character" then
+                if all then section.heading:SetTextColor(1,.82,.2) else section.heading:SetTextColor(classColor(key)) end
+            end
             table.sort(group,function(a,b) local x,y=a.updated or 0,b.updated or 0; return x==y and a.id>b.id or x>y end)
             for i,n in ipairs(group) do
                 local b=section.rows[i]
@@ -390,6 +408,7 @@ function AC.AdventureNotes.Create(app)
                     b:SetScript("OnClick",function(self)
                         local r=self.record
                         if not r then return end
+                        if r.context and r.context~=app.GetSelectedKey() then message("Select "..r.context.." in the left window to edit this note."); return end
                         if selected~=r.id then
                             if not canReplace("select:"..r.id) then return end
                             selectNote(r)
@@ -409,8 +428,9 @@ function AC.AdventureNotes.Create(app)
                     b:SetScript("OnLeave",function() GameTooltip:Hide() end)
                 end
                 b.record=n
-                local prefix=kind=="group" and S.Label(n.audience) or (all and kind=="character" and n.context)
-                b:SetText((prefix and short(prefix,26)..": " or "")..short(heading(n),64)); b:Show()
+                local prefix=kind=="group" and short(S.Label(n.audience),26)
+                    or (all and kind=="character" and coloredName(n.context))
+                b:SetText((prefix and prefix..": " or "")..short(heading(n),64)); b:Show()
             end
             for i=#group+1,#section.rows do section.rows[i].record=nil; section.rows[i]:Hide() end
             section.content:SetHeight(math.max(section.height,#group*26))
@@ -420,42 +440,64 @@ function AC.AdventureNotes.Create(app)
     search:SetScript("OnTextChanged",function() if view=="list" then drawList() end end)
     search:SetScript("OnEnterPressed",function(self) self:ClearFocus() end)
 
-    -- Retain the original live learned/merchant recipe browser while a
-    -- fuller data catalogue is deferred to 7g. Switching views keeps draft.
-    local recipeMode,recipePage,candidate="recipe",1,nil
+    -- Search a vendor catalogue independently of the merchant frame.
+    -- The live merchant and learned views remain explicit alternatives.
+    local recipeMode,recipePage,candidate="catalogue",1,nil
+    local allProfessions=false
     local recipeTitle=label(recipes,15,-7,490,22,"GameFontNormal")
-    local recipeSearch=input(recipes,"ACRecipeSearch",19,-38,199,100)
-    local learned=button(recipes,"Learned recipes",224,-38,135,function() recipeMode="recipe"; candidate=nil; recipePage=1; refresh() end)
-    local vendor=button(recipes,"Vendor recipes",364,-38,141,function() recipeMode="vendor"; candidate=nil; recipePage=1; refresh() end)
-    local recipeScope=label(recipes,15,-67,490,30)
+    local recipeSearch=input(recipes,"ACRecipeSearch",19,-34,299,100)
+    local professionFilter=button(recipes,"Alt professions",326,-34,179,function()
+        allProfessions=not allProfessions;candidate=nil;recipePage=1;refresh()
+    end)
+    local function setRecipeMode(mode) recipeMode=mode;candidate=nil;recipePage=1;refresh() end
+    local catalogue=button(recipes,"Vendor catalogue",15,-64,160,function() setRecipeMode("catalogue") end)
+    local learned=button(recipes,"Learned recipes",180,-64,160,function() setRecipeMode("recipe") end)
+    local vendor=button(recipes,"At vendor",345,-64,160,function() setRecipeMode("vendor") end)
+    local recipeScope=label(recipes,15,-94,490,34)
     local recipeRows,recipeVisible={},{}
-    for i=1,8 do
-        local b=button(recipes,"",15,-102-(i-1)*29,490,function() end)
+    for i=1,5 do
+        local b=button(recipes,"",15,-129-(i-1)*39,490,function() end)
+        b:SetSize(490,36)
         recipeRows[i]=b
         b:SetScript("OnClick",function() candidate=recipeVisible[i]; refresh() end)
         b:SetScript("OnEnter",function(self)
             local a=recipeVisible[i]; if not a then return end
-            GameTooltip:SetOwner(self,"ANCHOR_RIGHT"); if a.itemLink then GameTooltip:SetHyperlink(a.itemLink) else GameTooltip:SetText(plain(a.name)) end
+            GameTooltip:SetOwner(self,"ANCHOR_RIGHT")
+            if a.itemLink then GameTooltip:SetHyperlink(a.itemLink) else GameTooltip:SetText(plain(a.name)) end
+            if a.vendorName then
+                GameTooltip:AddLine(plain(a.vendorName).." • "..plain(a.profession),1,.82,0,true)
+                GameTooltip:AddLine(a.destination and plain(D.Describe(a.destination)) or "Location unknown",1,1,1,true)
+                GameTooltip:AddLine("ForeverDB • learned status and stock not verified",.8,.8,.8,true)
+            end
             GameTooltip:Show()
         end)
         b:SetScript("OnLeave",function() GameTooltip:Hide() end)
     end
-    local rp=button(recipes,"< Page",15,-338,95,function() recipePage=math.max(1,recipePage-1); refresh() end)
-    local rn=button(recipes,"Page >",115,-338,95,function() recipePage=recipePage+1; refresh() end)
-    local candidateText=label(recipes,220,-340,285,35)
+    local rp=button(recipes,"< Page",15,-329,90,function() recipePage=math.max(1,recipePage-1); refresh() end)
+    local rn=button(recipes,"Page >",110,-329,90,function() recipePage=recipePage+1; refresh() end)
+    local waypoint=button(recipes,"Waypoint",360,-329,145,function()
+        if candidate and D.Valid(candidate.destination) then
+            local provider,why=AC.Navigation.Go(candidate.destination)
+            message((provider and provider..": " or "")..(why or ""))
+        end
+    end)
+    local candidateText=label(recipes,15,-357,490,33)
     local function bookmarkCandidate()
         if not candidate then message("Select a recipe first."); return end
-        local a,why
-        if recipeMode=="vendor" then a,why=R.VendorBookmark(candidate.index,candidate.itemKey)
-        else a,why=R.Bookmark(candidate.recipeID) end
-        return a,why
+        if recipeMode=="catalogue" then return R.CatalogueBookmark(candidate)
+        elseif recipeMode=="vendor" then return R.VendorBookmark(candidate.index,candidate.itemKey)
+        else return R.Bookmark(candidate.recipeID) end
     end
     local createRecipe=button(recipes,"Save as new note",15,-391,238,function()
         if not candidate or not canReplace("newRecipe") then return end
         local a,why=bookmarkCandidate()
         if not a then message(why or "Recipe unavailable."); return end
-        local key,group=context,S.Copy(audience)
-        local saved,err=E.SaveNote(nil,(a.kind=="vendor" and "Buy " or "Recipe: ")..a.name,a.name,key,group,nil,nil,nil,a)
+        local key=app.GetSelectedKey()
+        if not key then message("Select a character in the left window.");return end
+        -- Recipe discovery is for the selected alt, not an unrelated draft audience.
+        local body=(a.kind=="vendor" and "Buy " or "Recipe: ")..a.name
+        if candidate.vendorName then body=body.." from "..candidate.vendorName end
+        local saved,err=E.SaveNote(nil,body,a.name,key,nil,nil,nil,nil,a)
         if saved then selectNote(saved); app.Exchange.OpenPage("notes"); message("Recipe note saved.") else message(err) end
     end)
     local addRecipe=button(recipes,"Add to current note",263,-391,242,function()
@@ -464,22 +506,63 @@ function AC.AdventureNotes.Create(app)
         if append(a) then app.Exchange.OpenPage("notes") end
     end)
     local function drawRecipes()
+        local key=app.GetSelectedKey()
         local values,why
-        if recipeMode=="vendor" then values,why=R.MerchantItems() else values,why=R.Known() end
+        if recipeMode=="catalogue" then values,why=R.Catalogue()
+        elseif recipeMode=="vendor" then values,why=R.MerchantItems()
+        elseif key==currentKey() then values,why=R.Known()
+        else values,why={},"Learned recipes are available only for your logged-in character." end
+        local _,hasProfessions=R.ProfessionMatch({},key)
+        local filterProfession=recipeMode=="catalogue" and hasProfessions and not allProfessions
         local query=(recipeSearch:GetText() or ""):lower()
         local filtered={}
-        for _,r in ipairs(values or {}) do if r.name:lower():find(query,1,true) then filtered[#filtered+1]=r end end
-        local pages=math.max(1,math.ceil(#filtered/8)); recipePage=math.min(pages,recipePage)
-        recipeTitle:SetText((recipeMode=="vendor" and "Vendor recipes" or "Learned recipes").." | "..recipePage.."/"..pages)
-        recipeScope:SetText("Note audience: "..plain(context and ownCaption(context) or S.Label(audience)))
-        recipeVisible={}
-        for i,b in ipairs(recipeRows) do
-            local r=filtered[(recipePage-1)*8+i]; recipeVisible[i]=r
-            if r then b:SetText(short(r.name,70)); b:Show() else b:Hide() end
+        for _,r in ipairs(values or {}) do
+            local haystack=table.concat({r.name,r.profession or "",r.vendorName or "",r.destination and r.destination.zone or ""}," "):lower()
+            if (not filterProfession or R.ProfessionMatch(r,key)) and haystack:find(query,1,true) then filtered[#filtered+1]=r end
         end
-        candidateText:SetText(candidate and plain(candidate.name)..(recipeMode=="vendor" and context and (" — "..plain(R.Suggest(candidate,context))) or "") or plain(why or "Choose a recipe."))
+        local pages=math.max(1,math.ceil(#filtered/5)); recipePage=math.min(pages,recipePage)
+        recipeTitle:SetText(plain(ownCaption(key)).." • "..#filtered.." results | "..recipePage.."/"..pages)
+        recipeTitle:SetTextColor(classColor(key))
+        professionFilter:SetText(allProfessions and "All professions" or "Alt professions")
+        allow(professionFilter,recipeMode=="catalogue" and hasProfessions)
+        recipeScope:SetText(recipeMode=="catalogue" and ("ForeverDB • "..(filterProfession and "Selected alt professions" or "All professions")..(not hasProfessions and " (no saved profession skills)" or "").."\nSelect a recipe/vendor to navigate or save a reminder.")
+            or recipeMode=="vendor" and "Recipes sold by the open merchant. Save for the selected character."
+            or "Learned recipes in your own open profession.")
+        recipeVisible={}
+        local found=false
+        for i,b in ipairs(recipeRows) do
+            local r=filtered[(recipePage-1)*5+i]; recipeVisible[i]=r
+            if r then
+                if candidate==r or (candidate and recipeMode=="recipe" and r.recipeID==candidate.recipeID)
+                    or (candidate and recipeMode=="vendor" and r.index==candidate.index and r.itemKey==candidate.itemKey) then
+                    candidate=r;found=true
+                end
+                local detail=r.vendorName and (short(r.vendorName,32).." • "..short(r.destination and (r.destination.zone or ("Map "..r.destination.mapID)) or "Location unknown",28)) or plain(r.profession)
+                b:SetText((candidate==r and "✓ " or "")..short(r.name,58).."\n"..detail)
+                b:Show()
+            else b:Hide() end
+        end
+        -- Noncatalogue sources return fresh objects every refresh. Rebind only
+        -- identical, still-visible live recipe or merchant identity.
+        if candidate and not found and recipeMode~="catalogue" then
+            for _,r in ipairs(recipeVisible) do
+                if recipeMode=="recipe" and r.recipeID==candidate.recipeID or recipeMode=="vendor" and r.index==candidate.index and r.itemKey==candidate.itemKey then
+                    candidate=r; found=true; break
+                end
+            end
+        end
+        if not found then candidate=nil end
+        local selectedText
+        if candidate then
+            local dest=candidate.destination
+            selectedText=dest and D.Describe(dest).." • "..(candidate.faction or "faction unknown") or candidate.name
+        elseif why then selectedText=why
+        elseif #filtered==0 then selectedText="No matches. Clear search or try All professions."
+        else selectedText="Choose a recipe to see its details." end
+        candidateText:SetText(plain(selectedText))
         allow(rp,recipePage>1); allow(rn,recipePage<pages); allow(createRecipe,candidate); allow(addRecipe,candidate)
-        allow(learned,recipeMode~="recipe"); allow(vendor,recipeMode~="vendor")
+        allow(waypoint,candidate and D.Valid(candidate.destination))
+        allow(catalogue,recipeMode~="catalogue"); allow(learned,recipeMode~="recipe"); allow(vendor,recipeMode~="vendor")
     end
     recipeSearch:SetScript("OnTextChanged",function() candidate=nil; recipePage=1; if view=="recipe" then drawRecipes() end end)
     recipeSearch:SetScript("OnEnterPressed",function(self) self:ClearFocus() end)
@@ -491,13 +574,11 @@ function AC.AdventureNotes.Create(app)
         local meta=context and AC.Metadata.Get(context)
         local armor=context and S.ArmorTier(context)
         identity:SetText(context and (plain(ownCaption(context))..(meta and meta.level and (" · Lv "..meta.level) or "")..(armor and (" · "..armor) or "")) or plain(scopeType=="global" and "Global note" or S.Label(audience)))
-        local c=context and AC.Syndicator.GetCharacters()[context]
-        local class=type(c)=="table" and type(c.details)=="table" and c.details.className
-        local color=class and _G.RAID_CLASS_COLORS and _G.RAID_CLASS_COLORS[class]
-        if color then identity:SetTextColor(color.r,color.g,color.b) else identity:SetTextColor(1,.82,.4) end
+        identity:SetTextColor(classColor(context))
         UIDropDownMenu_SetText(audienceDD,scopeType=="character" and "Selected character" or scopeLabel())
         if scopeType=="global" then groupDD:Hide(); green:Show()
-        else groupDD:Show(); green:Hide(); UIDropDownMenu_SetText(groupDD,context and plain(ownCaption(context)) or S.Label(audience)) end
+        elseif scopeType=="character" then groupDD:Hide(); green:Hide()
+        else groupDD:Show(); green:Hide(); UIDropDownMenu_SetText(groupDD,S.Label(audience)) end
         local a=part()
         for i,b in ipairs(bookmarks) do
             local v=n and n.attachments and n.attachments[i]
@@ -511,20 +592,16 @@ function AC.AdventureNotes.Create(app)
         delete:SetText(stagedItem and "Clear staged item" or pendingLink and "Cancel item link" or "Delete note"); allow(delete,n or pendingLink or stagedItem); saveButton:SetText(pendingLink and "Attach note to item" or "Save note")
         if scopeType~="character" then inclusions:Hide() else
             inclusions:Show()
-            linked=E.LinkedItems(selected)
-            if pendingLink then
-                local r=E.Get(pendingLink.kind,pendingLink.id)
-                if r and r.noteID~=selected then linked[#linked+1]={kind=pendingLink.kind,record=r,pending=true} end
-            end
+            linked=characterItems()
             if stagedItem then linked[#linked+1]={kind="staged",record=stagedItem,staged=true} end
             allow(requestButton,context and context==currentKey() and not pendingLink)
             allow(sendButton,context and context~=currentKey() and context==app.GetSelectedKey() and not pendingLink)
             allow(suggest,context and context==app.GetSelectedKey() and context~=currentKey() and not pendingLink and not stagedItem and app.Upgrades and app.Upgrades.GetMode()=="bag")
             local pages=math.max(1,math.ceil((#linked+1)/8)); itemPage=math.min(itemPage,pages)
-            inclusionText:SetText("Inclusions ("..#linked..")"..(pendingLink and " — pending save" or ""))
+            inclusionText:SetText("Inclusions ("..#linked..")"..(pendingLink and " *" or ""))
             for i,b in ipairs(itemSlots) do
                 local entry=linked[(itemPage-1)*8+i]; b.entry=entry
-                if entry then b.icon:SetTexture(AC.Items.Icon(entry.record)); b.icon:Show(); b.mark:SetText((entry.pending or entry.staged) and "*" or tostring(entry.record.quantity))
+                if entry then b.icon:SetTexture(AC.Items.Icon(entry.record)); b.icon:Show(); b.mark:SetText((entry.pending or entry.staged) and "*" or tostring(entry.record.quantity)); b.mark:SetTextColor(entry.kind=="protected" and 1 or .5,entry.kind=="protected" and .35 or 1,entry.kind=="outgoing" and 1 or .5)
                 else b.icon:Hide(); b.mark:SetText("+") end
             end
             allow(itemPrev,itemPage>1); allow(itemNext,itemPage<pages)
@@ -532,7 +609,7 @@ function AC.AdventureNotes.Create(app)
     end
     save=function(attachment)
         if stagedItem then message("Choose the staged item purpose or clear it before saving."); return nil end
-        if scopeType=="character" and not context then message("Select a character for this note.");return nil end
+        if scopeType=="character" and (not context or context~=app.GetSelectedKey()) then message("Select the note character in the left window.");return nil end
         local body=noteBox:GetText()
         if attachment and not selected and (not body or not body:match("%S")) then body=attachment.name end
         local n,err=E.SaveNote(selected,body,titleBox:GetText(),scopeType=="character" and context or nil,audience,
@@ -566,9 +643,11 @@ function AC.AdventureNotes.Create(app)
         refresh()
     end
     function api.Open(noteID,vendorMode)
+        if not app.Frame:IsShown() then app.Frame:Show() end
         if noteID then
             local n=E.Get("notes",noteID)
             if not n then message("Note no longer exists."); return false end
+            if n.context and n.context~=app.GetSelectedKey() then app.Exchange.OpenPage("list"); message("Select "..n.context.." in the left window to edit this note."); return false end
             if selected~=noteID and not canReplace("open:"..noteID) then app.Exchange.OpenPage("notes"); return false end
             if selected~=noteID then selectNote(n) end
         end
@@ -579,6 +658,7 @@ function AC.AdventureNotes.Create(app)
     function api.OpenItem(kind,id,attach)
         local record=E.Get(kind,id)
         if not record then return false end
+        if record.recipient~=app.GetSelectedKey() then app.Exchange.OpenPage("notes"); message("Select "..record.recipient.." in the left window first."); return false end
         if attach then
             if stagedItem or (pendingLink and (pendingLink.kind~=kind or pendingLink.id~=id)) then
                 app.Exchange.OpenPage("notes"); message("Save or clear the pending item first."); return false
@@ -606,8 +686,27 @@ function AC.AdventureNotes.Create(app)
     end
     frame:HookScript("OnHide",api.ClearFocus)
     E.Subscribe(function() if frame:IsVisible() then refresh() end end)
-    app.SubscribeSelectionChanged(function(key)
-        if not selected and not isDirty() then context=key; scopeType="character" end
+    app.SubscribeSelectionChanged(function(key,previous)
+        candidate=nil; recipePage=1; itemPage=1; allProfessions=false
+        filter="selected"
+        if scopeType=="character" and context~=key then
+            clearFocus()
+            if context and isDirty() then
+                drafts[context]={selected=selected,baseline=baseline,title=titleBox:GetText(),body=noteBox:GetText(),
+                    dirtyScope=dirtyScope,pendingLink=pendingLink,stagedItem=stagedItem,index=index}
+            end
+            reset(nil,key)
+            local draft=key and drafts[key]
+            if draft then
+                drafts[key]=nil
+                selected,baseline,dirtyScope,pendingLink,stagedItem,index=draft.selected,draft.baseline,draft.dirtyScope,draft.pendingLink,draft.stagedItem,draft.index
+                noteEditor.Reset(baseline and baseline.text or "")
+                noteBox:SetText(draft.body); titleBox:SetText(draft.title)
+                message("Unsaved draft restored for "..key..".")
+            elseif previous and drafts[previous] then message("Unsaved draft kept for "..previous..". Select them again to continue.")
+            else message("") end
+        end
+        search:SetText(""); recipeSearch:SetText("")
         if frame:IsVisible() then refresh() end
     end)
     local events=CreateFrame("Frame")

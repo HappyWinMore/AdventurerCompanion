@@ -2,9 +2,9 @@
 
 Copyright © 2026 HappyWinMore. All rights reserved.
 
-## Development checkpoint: Batch 7e implemented
+## Development checkpoint: Batch 7e AC-005 implemented
 
-The latest baseline is 61 Lua files, 325 Lua tests and 10 Python packaging
+The latest baseline is 61 Lua files, 334 Lua tests and 10 Python packaging
 tests. Older batch sections below document historical behaviours; the
 Batch 7e checklist supersedes independent Bookmarks window checks.
 
@@ -371,3 +371,33 @@ overwrite real data when rolling back to pre-7e code):
 Batch 7f will address full skin audit, optional ElvUI, waypoint editing,
 Shortest Path Forever fallback and focused Shift-click insertion. Batch 7g
 will address recipe catalogue coverage and weapon/shield upgrade audit.
+
+### AC-005 — selected-character workspace and Patterns
+
+9 additional Lua tests exercise sole left-side character selection,
+class-coloured headings, restoring per-character dirty drafts, all
+inclusions, account overview guard, catalogue rows and locations from
+mocked ForeverDB schema 1, missing/incompatible provider, browsing without
+merchant, profession filtering/search and explicit route/reminder actions,
+Shortest Path Forever v1/v2 and owner-safe route priority/cancellation.
+
+Visual checks before committing:
+- There are only three navigation buttons: Notes & items, Display notes,
+  Patterns. Manage items and the item details are under Inclusions.
+- Change the left character dropdown while editing, viewing saved notes,
+  reviewing items and browsing Patterns. No second character picker,
+  no stale character caption or cross-character write. Return to the
+  earlier character to recover an unsaved draft.
+- Class colours agree between left viewer and character headings.
+- Existing protected/request/outgoing records appear in Inclusions
+  even when not linked to a note. Review, quantity changes, unlink,
+  removal, bulk suggested items and manual mail remain available.
+- With ForeverDB installed, open Patterns away from a vendor. Compare
+  actual rows with a known vendor; search name, profession, vendor and
+  zone, switch alt, use All professions, click Waypoint and save reminder.
+  With ForeverDB disabled, At vendor and Learned recipes still work.
+- Test Polestar, Shortest Path Forever, TomTom and missing provider
+  combinations; no unrelated route is cancelled or changed by AC
+  cancellation. Skills & Training and all original checks still pass.
+
+These checks are not substitutes for a real-client provider/skin test.

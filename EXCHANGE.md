@@ -2,8 +2,8 @@
 
 Copyright © 2026 HappyWinMore. All rights reserved.
 
-**Batch 7e development checkpoint. Not a public release.** Requires the
-preceding Batch 7d development changes. The unified workspace is covered by
+**Batch 7e / AC-005 development checkpoint. Not a public release.** Requires the
+preceding Batch 7e development changes. The unified workspace is covered by
 offline tests; real-client layout and optional skin integration still need testing.
 
 ## Open the panel
@@ -19,9 +19,10 @@ move the linked pair. The drawer chooses its side again when you release
 the mouse. Buttons, editable fields and item slots retain their own input
 handling (including accepting bag item drops).
 
-One shared drawer contains **Note editor**, **Display notes**, **Exchange items**
-and **Recipes**. Choose Exchange items for the existing request, outgoing and
-protected item ledger. Item views have a scrolling grid that automatically
+One shared drawer contains **Notes & items**, **Display notes** and
+**Patterns**. Inclusions immediately displays the selected character’s
+request, outgoing and protected item records, whether or not they have a
+linked note. Click an item or **Manage items** for the detailed ledger. Item views have a scrolling grid that automatically
 adds a new row if the last row is occupied. Empty cells show a plus sign.
 Select a saved cell to see its details. Shift-click a saved item to link it
 in chat. Hover a cell to see its item information and stock locations.
@@ -29,15 +30,16 @@ in chat. Hover a cell to see its item information and stock locations.
 ## Needed for self
 
 1. Log into the character that needs something. The new-request recipient is
-   always the logged-in character, independent of the main dropdown.
+   always the logged-in character; select Self in the main dropdown before creating a request.
 2. Set **Add qty** to the required number (default 1).
 3. Drag an item to an empty cell; alternatively type a numeric item ID or an
    item link in **ID/link** and press **Add** or Enter. This is particularly
    useful when you have completely run out of an item.
 4. A request for the same character and item ID increments the existing
    quantity instead of creating a second request.
-5. By default, see all characters' requests. Switch between **All alts**
-   and **Selected alt** when inspecting a particular character.
+5. By default, see the selected character’s requests. Switch to **All alts**
+   for an explicit account-wide overview; selecting another character resets
+   the ledger to that character.
 6. Select a record. The detail area shows requested, fulfilled, remaining,
    queued and unallocated quantities, and live carried bag stock if available.
 7. To ask the currently logged-in alt to fulfil an outstanding request, use
@@ -127,7 +129,7 @@ exchange state fails closed for these checks.
 
 ## Notes and item explanations
 
-Open **Note editor**, select an alt in the main viewer, then choose the default
+Open **Notes & items**, select an alt in the main viewer, then choose the default
 Selected character audience (the logged-in character is implicitly Self).
 A note can instead be global or target a class, armour tier or profession.
 Global notes display a green indicator; non-character notes exclude physical
@@ -143,13 +145,17 @@ reservation. Choose **Request item** (Self), **Send to alt** (other selected
 character) or **Protect item**. The existing ledger rules apply. The draft
 can now be linked with **Attach note to item**; the item remains in the
 ledger even if the note link is cancelled. For existing entries, use
-Exchange items, select a record and choose Add item note/Open note. A note
+Manage items, select a record and choose Add item note/Open note. A note
 can link to several records for the same recipient; each record has at most
 one linked note. Use Unlink note to remove only the explanation. Deleting a
 note never removes a reservation or protection; removing a ledger entry
-never removes its note. Quantities are edited in Exchange items.
+never removes its note. Quantities are edited in the detailed ledger opened from Inclusions.
 
 Unsaved edits stay in the session across page/close/reopen navigation.
+Switching the main viewer to another character saves the unsaved draft in
+session memory under its original character and presents the new character’s
+context; returning restores the draft. No right-hand alt picker or silent
+recipient reassignment remains. Global/group scopes remain independent.
 Changing note or explicitly discarding a dirty draft requires confirmation.
 Save before reloading. A stale draft must be reconciled before saving.
 See ADVENTURE.md for bookmarks, recipes and navigation.
@@ -234,6 +240,6 @@ Actual Send remains entirely in the native game window; see MAIL.md.
 ### Adventure Notes (Batch 6)
 
 Batch 6 introduced actionable bookmarks. Since Batch 7e they live in the
-shared Note editor and Recipes pages. Existing notes and bookmarks retain
+shared Notes & items and Patterns pages. Existing notes and bookmarks retain
 their identities and contents. See ADVENTURE.md. No automated
 crafting/purchase or mail sending is added.

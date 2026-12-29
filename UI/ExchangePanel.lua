@@ -16,6 +16,17 @@ local function plain(value)
     return (tostring(value or ""):gsub("|", "||"))
 end
 
+local function characterText(key)
+    local c=key and AC.Syndicator.GetCharacters()[key]
+    local class=type(c)=="table" and type(c.details)=="table" and c.details.className
+    local color=class and _G.RAID_CLASS_COLORS and _G.RAID_CLASS_COLORS[class]
+    local name=plain(key)
+    if color then
+        return string.format("|cff%02x%02x%02x%s|r",math.floor(color.r*255+.5),math.floor(color.g*255+.5),math.floor(color.b*255+.5),name)
+    end
+    return name
+end
+
 local function button(parent, text, width, x, y, onClick)
     local b = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
     b:SetSize(width, 24)
@@ -115,9 +126,9 @@ function AC.ExchangePanel.Attach(app)
             if name==page then control:Disable() else control:Enable() end
         end
     end
-    for index,entry in ipairs({{"notes","Note editor"},{"list","Display notes"},{"items","Exchange items"},{"recipe","Recipes"}}) do
+    for index,entry in ipairs({{"notes","Notes & items"},{"list","Display notes"},{"recipe","Patterns"}}) do
         local key,caption=entry[1],entry[2]
-        nav[key]=button(shell,caption,120,12+(index-1)*124,-28,function()
+        nav[key]=button(shell,caption,160,12+(index-1)*164,-28,function()
             linkMode=false
             showPage(key)
             if key=="items" then refresh(false) end
@@ -229,9 +240,9 @@ function AC.ExchangePanel.Attach(app)
             GameTooltip:SetHyperlink(record.itemLink)
             GameTooltip:AddLine("Adventurer Companion", 1, 0.82, 0)
             if mode == "outgoing" then
-                GameTooltip:AddLine(plain(record.sender) .. " -> " .. plain(record.recipient), 1, 1, 1, true)
+                GameTooltip:AddLine(characterText(record.sender) .. " -> " .. characterText(record.recipient), 1, 1, 1, true)
             else
-                GameTooltip:AddLine("For: " .. plain(record.recipient), 1, 1, 1, true)
+                GameTooltip:AddLine("For: " .. characterText(record.recipient), 1, 1, 1, true)
             end
             GameTooltip:AddLine("Quantity: " .. record.quantity, 1, 1, 1)
             if mode == "outgoing" and record.upgradeSlot and AC.Gear then
@@ -321,16 +332,16 @@ function AC.ExchangePanel.Attach(app)
         local message
         if mode == "requests" then
             local summary = E.RequestStatus(record)
-            message = item .. "  |  For: " .. plain(record.recipient)
+            message = item .. "  |  For: " .. characterText(record.recipient)
                 .. "\nRequested: " .. record.quantity .. "  Fulfilled: " .. record.fulfilled
                 .. "\nRemaining: " .. summary.remaining .. "  Queued: " .. summary.queued .. "  Unallocated: " .. summary.missing
         elseif mode == "outgoing" then
-            message = item .. "\n" .. plain(record.sender) .. " -> " .. plain(record.recipient)
+            message = item .. "\n" .. characterText(record.sender) .. " -> " .. characterText(record.recipient)
                 .. "\nQueued: " .. record.quantity
                 .. (record.upgradeSlot and AC.Gear and (" | " .. plain(AC.Gear.Labels[record.upgradeSlot])) or "")
                 .. (E.IsProtected(record.itemID) and " | BLOCKED: protected quest item" or " | Planned, not sent")
         else
-            message = item .. " | Protected for: " .. plain(record.recipient)
+            message = item .. " | Protected for: " .. characterText(record.recipient)
                 .. "\nReserved quantity: " .. record.quantity .. " | All copies blocked from outgoing queues"
         end
         local stock = AC.Inventory.CurrentStock(record.itemID)
@@ -352,13 +363,13 @@ function AC.ExchangePanel.Attach(app)
         local _, problem = AC.ExchangeStore.Get()
         filter:SetText(all and "All alts" or "Selected alt")
         if mode == "requests" then
-            context:SetText("New requests for: " .. plain(current or "Unknown character") .. "\nShowing: " .. plain(all and "all alts" or (selected or "no selection")))
+            context:SetText("Requests for: " .. characterText(selected or "Select an alt") .. "\nShowing: " .. plain(all and "all alts" or (selected or "no selection")))
             instructions:SetText("Drop an item or enter an item ID/link. Hover saved items to see stock.")
         elseif mode == "outgoing" then
-            context:SetText("Sender: " .. plain(current or "Unknown character") .. "\nRecipient for new items: " .. plain(selected or "Select an alt"))
+            context:SetText("Sender: " .. characterText(current or "Unknown character") .. "\nRecipient for new items: " .. characterText(selected or "Select an alt"))
             instructions:SetText("Drop from bags or add suggested items. Queues are plans; review before mailing.")
         elseif mode == "protected" then
-            context:SetText("Protect for: " .. plain(selected or "Select a character") .. "\nProtection applies across all alts.")
+            context:SetText("Protect for: " .. characterText(selected or "Select a character") .. "\nProtection applies across all alts.")
             instructions:SetText("Drop quest items or enter an item ID/link. Explicitly remove when finished.")
         end
         setShown(filter,true)
@@ -422,7 +433,7 @@ function AC.ExchangePanel.Attach(app)
 
     switchMode = function(key)
         mode, selectedID = key, nil
-        all = key ~= "outgoing"
+        all = false
         addQty:SetText("1")
         itemEntry:SetText("")
         status("")
@@ -448,8 +459,8 @@ function AC.ExchangePanel.Attach(app)
         elseif mode == "protected" and not recipient then
             status("Select the character who needs this quest item.")
             return
-        elseif mode == "requests" and not current then
-            status("Current character is not identified.")
+        elseif mode == "requests" and (not current or current ~= recipient) then
+            status("Select your logged-in character in the left window to make a request.")
             return
         end
         return qty, current, recipient
@@ -590,6 +601,7 @@ function AC.ExchangePanel.Attach(app)
         if shell:IsShown() and viewer:IsShown() then
             if page=="items" then
                 selectedID,pendingConfirmation=nil,nil
+                all=false
                 refresh(true)
             end
         end
@@ -629,7 +641,7 @@ function AC.ExchangePanel.Attach(app)
     -- draft intact rather than surprising the user with a page switch.
     function api.ReviewOutgoing(id,message)
         if shell:IsShown() and page=="notes" and app.Notes and app.Notes.IsDirty() then
-            app.Notes.Message((message or "").." Save your note, then open Exchange items.")
+            app.Notes.Message((message or "").." Save your note, then review items from Inclusions.")
             return false
         end
         api.OpenItems("outgoing",id)

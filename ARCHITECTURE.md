@@ -259,3 +259,21 @@ duplicated inventory, crafting or automatic sending is introduced.
 ProtectedTooltips styles only its own pooled warning line where supported
 and restores its original font/shadow on tooltip clear. DataBroker selects
 relevant notes; all account notes remain discoverable in the drawer.
+
+
+### AC-005: single selection and optional Patterns data
+
+The left viewer is authoritative for individual-character notes and item
+operations. Dirty character drafts are held in memory keyed by original
+recipient on selection changes. Shared notes keep their explicit scope.
+The editor displays all selected-recipient ledger records as Inclusions;
+item management remains an internal child page, never a third window.
+The account overview may show other characters, but edits require the
+left selection. Class colour is used on character headings and labels.
+
+Patterns uses an optional, load-on-demand external ForeverDB provider;
+the runtime cache is disposable. Bookmarking copies only the selected
+recipe identity and validated vendor destination, not the database.
+Shortest Path Forever is the second optional navigation provider; its
+cancellation is owner-specific and it does not replace another active
+Shortest Path journey.

@@ -44,17 +44,20 @@ Batch 4's upgrade logic, not in this weapon-master list.
 
 ## Adventure Notes
 
-Open via `/ac notes` or **Notes & Exchange > Note editor**. Note editor,
-Display notes, Exchange items and Recipes replace the contents of the same
-attached drawer. There is no separate Bookmarks window.
+Open via `/ac notes` or **Notes & Exchange > Notes & items**. Notes & items,
+Display notes and Patterns replace the contents of the same attached drawer.
+Detailed item management is accessed directly from Inclusions. There is no separate Bookmarks window.
 
-Choose the note audience at the top: Selected character (including implicit
-Self), Global note, Class, Armour or Profession. Group targets use recorded
+Choose the alt only in the main viewer. Choose the note audience on the right:
+Selected character (including implicit Self), Global note, Class, Armour or
+Profession. The secondary dropdown appears only for a class, armour or
+profession group, not character names. Group targets use recorded
 character metadata; unknown membership is not assumed. The green indicator
 appears only for Global notes. Use Display notes to see character-specific,
 matching group and global sections; cycle the filter to access all notes or
-the current/selected character's recipe notes. Search by title or note text.
-Select an entry to reopen it in the editor. Old text-only notes remain valid.
+the current/selected character's recipe notes. Search by title or note text. Relevant notes and Recipe notes follow the
+main viewer. Account overview shows all notes; select the corresponding
+character in the viewer to edit a different character’s note. Old text-only notes remain valid.
 A description/title and text are edited separately.
 
 Click inside the bordered multiline editor or New note to begin typing.
@@ -121,7 +124,9 @@ this feature does not create a mail reservation, purchase or consume items.
 ## Navigation adapter
 
 A validated saved destination is passed to the supported public Polestar
-Nav API version 1 first. A documented refusal permits fallback to TomTom.
+Nav API version 1 first. A documented refusal permits fallback to Shortest
+Path Forever API v1/v2, then TomTom. An active unrelated Shortest Path journey
+is not replaced; cancel it there first.
 An exception or ambiguous response stops with an explanation rather than
 risking two competing routes. TomTom uses a unique AC title, short-lived
 waypoint and its specific returned UID for removal, not whole-addon clearing.
@@ -160,7 +165,8 @@ code or private provider implementation is copied.
 - Confirm faction, trainer name/map, alternate-trainer right-click cycle,
   one-row readable display, shared viewer and Exchange positioning with
   normal skins and Ellesmere. Click training and notes destinations with
-  Polestar only, TomTom only, both, neither, and an existing native pin.
+  Polestar, Shortest Path Forever and TomTom in each supported combination,
+  no navigation addon, an active unrelated route and an existing native pin.
 - At a safe outdoor location mark the player and nearby NPC; review saved
   coordinates on another alt. Attempt invalid map/indoors; no false pin.
 - Open own profession with a known recipe, save, close profession, reopen
@@ -180,3 +186,48 @@ Offline tests verify Lua control flow, data validation and mocked API calls,
 not visual appearance, native UI readiness, actual provider behavior, secure
 execution/taint or the underlying client data. Keep development branch only
 until live validation and final release preparation.
+
+## Patterns — optional ForeverDB vendor catalogue (AC-005)
+
+Patterns defaults to a geographically searchable vendor recipe catalogue
+without opening a merchant. Install and enable the separate ForeverDB
+addon by Fatedfr (the shared ForeverDB database, not ForeverBrowser or
+the foreverdb.net addon's separate project), available on CurseForge.
+AC requests its load-on-demand database when this page is opened.
+If it is absent, disabled, incompatible or empty, the page explains why;
+At vendor and Learned recipes remain usable without it.
+
+Choose a character in the main left viewer. The header uses class colour.
+With saved profession data, the default Alt professions filter includes
+recipes matching those recorded skills; use All professions to look for
+cross-profession discoveries. If no profession snapshot exists, show all
+rather than guessing. Search by recipe, profession, vendor or zone. Each
+row represents a recipe sold by a vendor at one known location per map;
+multiple vendors and maps are separate results. Unknown locations remain
+listed without a Waypoint action. The selected recipe shows coordinates
+and vendor faction where known (A/H/AH); faction availability and stock
+are not verified live. A Waypoint click uses the shared navigation
+adapter. Save as new note records a recipe reminder for the selected
+character; Add to current note deliberately adds to the active draft.
+At vendor scans the actual open merchant; Learned recipes uses the
+logged-in character's own open profession only.
+
+The catalogue uses ForeverDBAPI version 1, schema 1 (GetItem, GetNPC and
+Spots) and its documented vendor index. No provider data or third-party
+code is redistributed. The cache is session-only; restart or reload after
+database updates. Coordinates reflect the database, not a live NPC
+observation; exact stock, learnability, price and exhaustive coverage are
+not asserted. Existing saved merchant notes remain valid. A new optional
+destination method, vendor, identifies database sources.
+
+Uses data from [ForeverDB](https://github.com/foreverfraddons/forever-db),
+the open World of Warcraft: Forever database. See its
+[API](https://github.com/foreverfraddons/forever-db/blob/main/API.md)
+and data licensing in that repository. Runtime integration is optional.
+[Shortest Path Forever API](https://github.com/cjber/shortest-path-forever/blob/main/docs/api.md).
+
+Live acceptance: install/enable ForeverDB and open Patterns away from a
+merchant; verify actual catalogue rows, vendor names, profession filters,
+search, map numbers and one known vendor route in game. Confirm alternate
+provider fallback when ForeverDB is absent or disabled. No auto-buy,
+auto-learning, auto-crafting, automatic sending or movement is added.

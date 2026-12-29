@@ -446,7 +446,7 @@ return function(T)
         local m,AC,e=setup()
         show(m,e)
         AC.App.Exchange.Toggle()
-        assert(m:FindText(e.ACExchangeFrame,"Note editor")):Fire("OnClick")
+        assert(m:FindText(e.ACExchangeFrame,"Notes & items")):Fire("OnClick")
         local draft=e.ACAdventureNotesScroll.scrollChild
         draft:SetText("Unsaved note draft")
         AC.App.Upgrades.Buttons[1]:Fire("OnClick")

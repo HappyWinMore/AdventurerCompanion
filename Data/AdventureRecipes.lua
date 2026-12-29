@@ -197,3 +197,121 @@ function R.Suggest(a,key)
     end
     return "no matching saved profession; learned unknown"
 end
+
+-- Optional external catalogue. The provider is loaded deliberately only
+-- on the Patterns page. Use its public versioned API and documented vend
+-- index, never copy/redistribute the provider or permanently cache its data.
+-- API: https://github.com/foreverfraddons/forever-db/blob/main/API.md
+local cacheDB,cacheAPI,cacheRows
+local attemptedLoad=false
+local function database()
+    if not _G.ForeverDBAPI and not attemptedLoad then
+        if InCombatLockdown and InCombatLockdown() then return nil,nil,"Leave combat to load ForeverDB." end
+        attemptedLoad=true
+        local load=(_G.C_AddOns and C_AddOns.LoadAddOn) or _G.LoadAddOn
+        if type(load)=="function" then pcall(load,"ForeverDB") end
+    end
+    local db,api=_G.ForeverDB,_G.ForeverDBAPI
+    if type(db)~="table" or type(api)~="table" then
+        return nil,nil,"Install/enable the optional ForeverDB addon, then reopen Patterns."
+    end
+    if api.VERSION~=1 or api.SCHEMA~=1 or type(db.vend)~="table" or type(api.GetItem)~="function"
+        or type(api.GetNPC)~="function" or type(api.Spots)~="function" then
+        return nil,nil,"ForeverDB version unsupported. Use At vendor or update ForeverDB."
+    end
+    return db,api
+end
+
+function R.Catalogue()
+    local db,api,why=database()
+    if not db then return {},why end
+    if db==cacheDB and api==cacheAPI and cacheRows then return cacheRows,#cacheRows==0 and "No verified vendor recipe entries in ForeverDB." or nil end
+    local rows={}
+    local npcs={}
+    for itemID,vendors in pairs(db.vend) do
+        if type(itemID)=="number" and AC.Items.PositiveInteger(itemID) and type(vendors)=="table" then
+            local info=D.Read(api.GetItem,itemID)
+            if type(info)=="table" and info.class==9 and D.Text(info.name) then
+                local pr=professions[info.subclass]
+                -- The documented schema-1 raw item row includes requiredSkill
+                -- at position 10; prefer a verified skill-line when present
+                -- (for example Forever gathering profession recipes).
+                local raw=type(db.item)=="table" and db.item[itemID]
+                local skill=info.requiredSkill or (type(raw)=="table" and raw[10])
+                if type(skill)=="number" and AC.NoteScopes.ProfessionNames[skill] then pr={AC.NoteScopes.ProfessionNames[skill],skill} end
+                local seen={}
+                for _,npcID in ipairs(vendors) do
+                    if type(npcID)=="number" and AC.Items.PositiveInteger(npcID) and not seen[npcID] then
+                        seen[npcID]=true
+                        if npcs[npcID]==nil then
+                            local npc=D.Read(api.GetNPC,npcID)
+                            local spots=D.Read(api.Spots,"c"..npcID)
+                            local points={}
+                            if type(npc)=="table" and D.Text(npc.name) and type(spots)=="table" and type(spots.map)=="table" then
+                                for map,xy in pairs(spots.map) do
+                                    local mi=D.Read(_G.C_Map and C_Map.GetMapInfo,map)
+                                    local zone=type(mi)=="table" and mi.name
+                                    if type(xy)=="table" then
+                                        -- One representative recorded spot per map. Multiple zones remain separate rows.
+                                        for i=1,#xy-1,2 do
+                                            if type(xy[i])=="number" and type(xy[i+1])=="number" then
+                                                local dest={mapID=map,x=xy[i]/1000,y=xy[i+1]/1000,name=npc.name,
+                                                    zone=D.Text(zone) and zone or nil,npcID=npcID,method="vendor"}
+                                                if D.Valid(dest) then points[#points+1]=dest;break end
+                                            end
+                                        end
+                                    end
+                                end
+                                table.sort(points,function(a,b) return a.mapID<b.mapID end)
+                            end
+                            npcs[npcID]={name=type(npc)=="table" and D.Text(npc.name) and npc.name or ("NPC "..npcID),
+                                faction=type(npc)=="table" and (npc.friendTo=="A" or npc.friendTo=="H" or npc.friendTo=="AH") and npc.friendTo or nil,points=points}
+                        end
+                        local vendor=npcs[npcID]
+                        for i=1,math.max(1,#vendor.points) do
+                            local r=AC.Items.Identity(itemID)
+                            r.kind,r.name,r.profession,r.professionID,r.state="vendor",info.name,pr and pr[1] or "Unknown",pr and pr[2] or nil,"outstanding"
+                            r.icon=type(info.icon)=="number" and AC.Items.PositiveInteger(info.icon) and info.icon or nil
+                            r.destination=vendor.points[i]
+                            r.vendorName=vendor.name; r.vendorID=npcID; r.faction=vendor.faction
+                            r.catalogue=true
+                            rows[#rows+1]=r
+                        end
+                    end
+                end
+            end
+        end
+    end
+    table.sort(rows,function(a,b)
+        if a.name~=b.name then return a.name<b.name end
+        if a.itemID~=b.itemID then return a.itemID<b.itemID end
+        if a.vendorName~=b.vendorName then return a.vendorName<b.vendorName end
+        if a.vendorID~=b.vendorID then return a.vendorID<b.vendorID end
+        return (a.destination and a.destination.mapID or 0)<(b.destination and b.destination.mapID or 0)
+    end)
+    cacheDB,cacheAPI,cacheRows=db,api,rows
+    return rows,#rows==0 and "No verified vendor recipe entries in ForeverDB." or nil
+end
+
+function R.ProfessionMatch(a,key)
+    local meta=key and AC.Metadata.Get(key)
+    local known=false
+    for _,p in ipairs(meta and type(meta.professions)=="table" and meta.professions or {}) do
+        if type(p)=="table" and type(p.rank)=="number" and p.rank>0 then
+            known=true
+            if a.professionID and p.skillLine==a.professionID then return true,true end
+            if not p.skillLine and p.name==a.profession then return true,true end
+        end
+    end
+    return false,known
+end
+
+function R.CatalogueBookmark(a)
+    if type(a)~="table" or not a.catalogue then return nil,"Choose a database recipe." end
+    -- Accept only a row supplied by the loaded catalogue.
+    local rows=R.Catalogue()
+    for _,r in ipairs(rows) do
+        if r==a then return AC.NoteAttachments.Copy(r) end
+    end
+    return nil,"Recipe source changed; reopen Patterns."
+end

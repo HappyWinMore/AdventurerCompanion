@@ -14,6 +14,12 @@ local function pole()
     if type(api) == "table" and api.version == 1 and type(api.Navigate) == "function"
         and type(api.Cancel) == "function" then return api end
 end
+local function shortestPath()
+    local sp=_G.ShortestPathForever
+    local api=type(sp)=="table" and sp.API
+    if type(api)=="table" and (api.version==1 or api.version==2)
+        and type(api.Navigate)=="function" and type(api.Cancel)=="function" then return api end
+end
 local function nativeMatches(p)
     local api = _G.C_Map
     local current = api and D.Read(api.GetUserWaypoint)
@@ -30,7 +36,7 @@ function N.Cancel()
     if not active then return true end
     local old = active
     active = nil
-    if old.kind == "Polestar" then
+    if old.kind == "Polestar" or old.kind == "Shortest Path Forever" then
         local ok, result = pcall(old.api.Cancel,owner)
         -- false means the owner's route is no longer active.
         if not ok or type(result) ~= "boolean" then active = old; return nil end
@@ -63,6 +69,24 @@ function N.Go(p)
         if not ok or result ~= false then
             active={kind="Polestar",api=api}
             return nil, "Polestar response uncertain; cancel or inspect its route. " .. D.Describe(p)
+        end
+    end
+    api=shortestPath()
+    if api then
+        -- Do not replace an unrelated journey. Use the owner-aware API
+        -- rather than private route internals.
+        if type(api.Active)=="function" and D.Read(api.Active)==true then
+            local stop=D.Read(api.CurrentStop,owner)
+            if not stop then return nil,"Shortest Path Forever is guiding another journey. Cancel it first. "..D.Describe(p) end
+        end
+        local ok,result=pcall(api.Navigate,owner,p.mapID,p.x,p.y,title)
+        if ok and result==true then
+            active={kind="Shortest Path Forever",api=api}
+            return "Shortest Path Forever",D.Describe(p)
+        end
+        if not ok or result~=false then
+            active={kind="Shortest Path Forever",api=api}
+            return nil,"Shortest Path Forever response uncertain; cancel or inspect its route. "..D.Describe(p)
         end
     end
     local tt = _G.TomTom

@@ -343,11 +343,10 @@ return function(T)
         T.equal(#E.List("notes"),0); b:Fire("OnClick")
         T.equal(AC.App.Notes.Frame:IsShown(),true)
         local pane=AC.App.Notes.Frame
-        -- Set the intended alt in the common editor, then return to recipe view.
-        assert(m:FindVisibleText(pane,"Note editor")):Fire("OnClick")
-        m:ChooseDropdown(e.ACNoteGroup,ALT)
-        assert(m:FindVisibleText(pane,"Recipes")):Fire("OnClick")
-        assert(m:FindText(pane,"Pattern: Leather Hood")):Fire("OnClick")
+        -- Select intended alt exclusively using the main viewer.
+        m:Dropdown()[1].func()
+        T.equal(AC.App.GetSelectedKey(),ALT)
+        assert(m:FindVisibleText(pane,"Pattern: Leather Hood\nLeatherworking")):Fire("OnClick")
         T.equal(#E.List("notes"),0)
         assert(m:FindVisibleText(pane,"Add to current note")):Fire("OnClick")
         local n=E.List("notes")[1]; assert(n)
@@ -362,10 +361,10 @@ return function(T)
         e.SlashCmdList.AC("notes")
         local pane=AC.App.Notes.Frame
         assert(m:FindVisibleText(pane,"Display notes")):Fire("OnClick")
-        for _,caption in ipairs({"Selected character","All notes","My notes","Alt recipe notes"}) do
+        for _,caption in ipairs({"Relevant notes","Account overview"}) do
             assert(m:FindVisibleText(pane,caption)):Fire("OnClick")
         end
-        T.equal(assert(m:FindVisibleText(pane,"My recipe notes")):IsVisible(),true)
+        T.equal(assert(m:FindVisibleText(pane,"Recipe notes")):IsVisible(),true)
         T.equal(assert(m:FindVisibleText(pane,"Global recipe")):IsVisible(),true)
         T.equal(m:FindVisibleText(pane,"Other alt"),nil)
         T.equal(m:FindVisibleText(pane,"Plain text"),nil)
@@ -396,7 +395,7 @@ return function(T)
     T.test("Batch 7d: Adventure note retains unsaved edit when reopening same bookmark",function()
         local m,e,AC,E=setup()
         local n=assert(E.AddNote("Saved text",ALT,mark()))
-        AC.App.Notes.Open(n.id)
+        AC.App.Notes.Open(); m:Dropdown()[1].func(); AC.App.Notes.Open(n.id)
         local pane=AC.App.Notes.Frame
         local input=e.ACAdventureNotesScroll.scrollChild
         T.equal(m:ClickInput(input),true)
@@ -435,7 +434,7 @@ return function(T)
     T.test("Batch 7d: Adventure rejects stale edit and preserves the saved bookmark",function()
         local m,e,AC,E=setup()
         local n=assert(E.AddNote("Original",ALT,mark()))
-        AC.App.Notes.Open(n.id)
+        AC.App.Notes.Open(); m:Dropdown()[1].func(); AC.App.Notes.Open(n.id)
         local input=e.ACAdventureNotesScroll.scrollChild
         T.equal(m:ClickInput(input),true)
         T.equal(m:TypeText(" draft"),true)
@@ -446,9 +445,7 @@ return function(T)
         T.equal(input:GetText(),"Original draft")
         T.equal(#n.attachments,1)
         assert(m:FindVisibleText(AC.App.Notes.Frame,"Display notes")):Fire("OnClick")
-        -- Other alt scoped note: choose All notes.
-        assert(m:FindVisibleText(AC.App.Notes.Frame,"Selected character")):Fire("OnClick")
-        local row=assert(m:FindVisibleText(AC.App.Notes.Frame,ALT..": Other editor saved"))
+        local row=assert(m:FindVisibleText(AC.App.Notes.Frame,"Other editor saved"))
         row:Fire("OnClick"); row:Fire("OnClick")
         T.equal(input:GetText(),n.text)
         T.equal(m:ClickInput(input),true)
