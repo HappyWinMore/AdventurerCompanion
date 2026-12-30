@@ -91,3 +91,30 @@ snapshots. No inventory database is created.
 Offline simulation verifies control flow, not secure execution/taint, native
 frame signatures or real delivery. Re-run Lua 5.1 compilation, regression
 suite, packaging tests and GitHub Actions before merging.
+
+
+## AC-006 — access and troubleshooting
+
+From Notes, open Manage items and click **Mail** in the ledger, or type
+`/ac mail`. The review is available without opening a mailbox; preparation
+requires the actual mailbox's Send Mail tab. Use **Open Send Mail** when
+available, or click the native tab manually and Refresh. This does not
+press the final Send button. The review defaults to outgoing shipments,
+or alt requests when no outgoing shipments exist and requests are present.
+The selected recipient is preferred when opening from the ledger.
+
+Prepare draft stays disabled when the client reports a trial restriction,
+mail is not open, the draft is occupied, the cursor is occupied, the
+operation is pending, eligibility cannot be verified, or no eligible
+quantity exists. The panel explains the blocker. If the recipient's
+faction/self-found metadata is missing, log into that character to collect
+it. A positive client-reported restriction is never bypassed. Normal
+native mail access is a prerequisite; the general Starter Edition mailing
+restrictions are described at https://us.battle.net/support/en/article/3226
+(actual Forever account capabilities must be checked in game).
+
+The attachment reader accepts empty-slot zero sentinels but never treats
+an occupied slot with unknown identity or quantity as empty. Existing
+drafts, uncertain attachments and journals stay protected. As before,
+only the user sends; then confirm recorded verified quantities explicitly.
+Live preparation and actual delivery are not established by mock tests.

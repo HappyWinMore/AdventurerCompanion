@@ -40,10 +40,14 @@ function P.Recipient(key)
     local liveFaction = call(UnitFactionGroup, "player")
     local liveSelfFound = call(_G.C_PlayerInfo and _G.C_PlayerInfo.IsSelfFoundActive)
     local target = AC.Metadata.Get(key)
-    if (liveFaction ~= "Horde" and liveFaction ~= "Alliance") or not target
-        or target.faction ~= liveFaction or liveSelfFound ~= false or target.selfFound ~= false then
-        return nil, "Mail eligibility unknown or restricted (faction/self-found). Visit both characters; use manual mail if allowed."
+    if not target or not target.faction or target.selfFound==nil then
+        return nil,"Recipient mail eligibility not recorded. Log into the recipient once and retry."
     end
+    if liveFaction~="Horde" and liveFaction~="Alliance" or liveSelfFound==nil then
+        return nil,"Sender mail eligibility unavailable from the client; manual mail only if allowed."
+    end
+    if target.faction~=liveFaction then return nil,"Different factions; automatic preparation is unavailable." end
+    if liveSelfFound~=false or target.selfFound~=false then return nil,"Self-found or unknown eligibility; automatic preparation is unavailable." end
     return name
 end
 

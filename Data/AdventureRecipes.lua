@@ -137,9 +137,10 @@ function R.RecipeItem(value)
     local item=AC.Items.Identity(value)
     if not item then return nil,"Enter a recipe item link or ID." end
     local getter=_G.C_Item and C_Item.GetItemInfoInstant or _G.GetItemInfoInstant
-    if type(getter)~="function" then return nil,"Recipe item classification unavailable." end
+    if type(getter)~="function" then return nil,"Recipe item classification unavailable.","unknown" end
     local ok,id,_,_,_,icon,class,sub=pcall(getter,item.itemLink)
-    if not ok or id~=item.itemID or class~=9 then return nil,"Not a verified recipe item (or item information not cached)." end
+    if not ok or id~=item.itemID or type(class)~="number" then return nil,"Item information not cached or unavailable.","unknown" end
+    if class~=9 then return nil,"Not a recipe item.","item" end
     local pr=professions[sub]
     local name=AC.Items.Name(item)
     if not D.Text(name) then name="Recipe item "..item.itemID end
@@ -213,13 +214,18 @@ local function database()
     end
     local db,api=_G.ForeverDB,_G.ForeverDBAPI
     if type(db)~="table" or type(api)~="table" then
-        return nil,nil,"Install/enable the optional ForeverDB addon, then reopen Patterns."
+        return nil,nil,"Vendor catalogue needs the optional ForeverDB addon. Install/enable it, then click Refresh catalogue."
     end
     if api.VERSION~=1 or api.SCHEMA~=1 or type(db.vend)~="table" or type(api.GetItem)~="function"
         or type(api.GetNPC)~="function" or type(api.Spots)~="function" then
         return nil,nil,"ForeverDB version unsupported. Use At vendor or update ForeverDB."
     end
     return db,api
+end
+
+function R.RefreshCatalogue()
+    cacheDB,cacheAPI,cacheRows=nil,nil,nil
+    attemptedLoad=false
 end
 
 function R.Catalogue()

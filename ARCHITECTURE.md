@@ -277,3 +277,15 @@ recipe identity and validated vendor destination, not the database.
 Shortest Path Forever is the second optional navigation provider; its
 cancellation is owner-specific and it does not replace another active
 Shortest Path journey.
+
+
+### AC-006 finishing pass
+
+The shared NoteEditor owns ID/link secure post-hooks (registered visible
+focused fields only) and the focus/caret texture. AdventureNotes owns
+editor/list/pattern content, active linked-item highlight and inline
+location edit controls. Exchange.EditLocationBookmark validates and
+replaces one selected location record with manual provenance. MailClient
+detects explicit client restrictions and validates attachment presence;
+MailDispatch and MailPanel surface blockers without changing Send
+ownership. No new database or SavedVariables is needed.

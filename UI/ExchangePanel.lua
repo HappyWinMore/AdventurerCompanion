@@ -123,16 +123,29 @@ function AC.ExchangePanel.Attach(app)
         if page == "items" then frame:Show() else frame:Hide() end
         if app.Notes then app.Notes.SetPage(page) end
         for name,control in pairs(nav) do
-            if name==page then control:Disable() else control:Enable() end
+            if name==page and name~="items" then control:Disable() else control:Enable() end
         end
     end
-    for index,entry in ipairs({{"notes","Notes & items"},{"list","Display notes"},{"recipe","Patterns"}}) do
+    for index,entry in ipairs({{"notes","Notes"},{"items","Request Item"},{"list","Display Notes"},{"new","New Note"}}) do
         local key,caption=entry[1],entry[2]
-        nav[key]=button(shell,caption,160,12+(index-1)*164,-28,function()
-            linkMode=false
-            showPage(key)
-            if key=="items" then refresh(false) end
+        nav[key]=button(shell,caption,120,12+(index-1)*124,-28,function()
+            if key=="new" then
+                if app.Notes then app.Notes.NewNote() end
+            elseif key=="items" then
+                if app.Notes and page=="notes" and app.Notes.HasStagedItem() then
+                    app.Notes.RequestItem()
+                else api.OpenItems("requests") end
+            else
+                linkMode=false
+                showPage(key)
+            end
         end)
+        if key=="notes" then
+            nav[key]:SetScript("OnEnter",function(self)
+                GameTooltip:SetOwner(self,"ANCHOR_BOTTOM"); GameTooltip:SetText("Notes & items"); GameTooltip:Show()
+            end)
+            nav[key]:SetScript("OnLeave",function() GameTooltip:Hide() end)
+        end
     end
     api.ShowPage=showPage
     function api.OpenPage(nextPage)
@@ -174,7 +187,9 @@ function AC.ExchangePanel.Attach(app)
     local idLabel = label(frame, 253, -95, 42)
     idLabel:SetText("ID/link:")
     local itemEntry = editBox(frame, 65, 23, 299, -88, false)
+    AC.NoteEditor.RegisterItemField(itemEntry)
     local addByID = button(frame, "Add", 43, 369, -88, function() end)
+    button(frame, "Mail", 85, 420, -88, function() if app.Mail then app.Mail.Open(app.GetSelectedKey()) end end)
     local addSuggested = button(frame, "Add suggested items", 162, 250, -88, function() end)
     addSuggested:SetScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")

@@ -446,7 +446,7 @@ return function(T)
         local m,AC,e=setup()
         show(m,e)
         AC.App.Exchange.Toggle()
-        assert(m:FindText(e.ACExchangeFrame,"Notes & items")):Fire("OnClick")
+        assert(m:FindText(e.ACExchangeFrame,"Notes")):Fire("OnClick")
         local draft=e.ACAdventureNotesScroll.scrollChild
         draft:SetText("Unsaved note draft")
         AC.App.Upgrades.Buttons[1]:Fire("OnClick")
@@ -630,4 +630,13 @@ return function(T)
         T.equal(AC.App.GetSelectedKey(),THIRD)
         T.equal(AC.App.Upgrades.Buttons[1]:IsShown(),false)
     end)
+    T.test("AC-006: shield upgrade compares armour and stamina rather than item level",function()
+        local m,AC,_,alt=setup(function(m) m.bags[0]={slot(110,nil,false)} end)
+        alt.equipped[17]={itemID=107}
+        m.itemData[114]=gear("INVTYPE_SHIELD",6,{ITEM_MOD_STAMINA_SHORT=1,RESISTANCE0_NAME=5},{ilvl=200})
+        alt.equipped[18]={itemID=114}
+        T.equal(find(AC)[17].item.itemID,110)
+        alt.equipped[17]={itemID=109}; T.equal(find(AC)[17],nil)
+    end)
+
 end

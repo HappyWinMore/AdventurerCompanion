@@ -369,4 +369,38 @@ return function(T)
         T.equal(e.SendMailNameEditBox:GetText(),"")
         T.equal(m.moves,0)
     end)
+    T.test("AC-006: client-reported trial restriction blocks preparation before movement",function()
+        local m,e,AC,E,D=setup(function(_,env) env.IsTrialAccount=function() return true end end)
+        queue(E)
+        local preview=D.Preview(ALT)
+        assert(preview.reason:find("trial-account",1,true))
+        T.equal(D.Prepare(preview),nil); T.equal(m.moves,0); T.equal(m.sends,0)
+        T.equal(D.Pending(),nil)
+        AC.App.Mail.Open()
+        T.equal(m:FindVisibleText(AC.App.Mail.Frame,"Prepare draft").disabled,true)
+    end)
+    T.test("AC-006: explicit Send Mail tab opens review, never presses native Send",function()
+        local m,e,AC,E=setup()
+        queue(E); e.SendMailFrame:Hide()
+        local calls=0
+        e.MailFrameTab2={Click=function() calls=calls+1; e.SendMailFrame:Show() end}
+        AC.App.Mail.Open()
+        local frame=AC.App.Mail.Frame
+        T.equal(m:FindVisibleText(frame,"Prepare draft").disabled,true)
+        m:FindVisibleText(frame,"Open Send Mail"):Fire("OnClick")
+        T.equal(calls,1); T.equal(m.sends,0); T.equal(m.moves,0)
+        T.equal(m:FindVisibleText(frame,"Prepare draft").disabled,false)
+    end)
+
+    T.test("AC-006: empty attachment zero sentinels accepted, unknown occupied attachment rejected",function()
+        local m,e,AC,E,D=setup()
+        local original=e.GetSendMailItem
+        e.GetSendMailItem=function(i) if m.attached[i] then return original(i) end return "",0,0,0,0 end
+        e.GetSendMailItemLink=function(i) return m.attached[i] and m.attached[i].hyperlink or "" end
+        e.HasSendMailItem=function(i) return i==3 and m.ghost==true or m.attached[i]~=nil end
+        local draft=assert(AC.MailClient.Read()); T.equal(draft.count,0)
+        m.ghost=true; T.equal(AC.MailClient.Read(),nil)
+        m.ghost=false; queue(E); T.equal(prepare(D),true); T.equal(m.sends,0)
+    end)
+
 end

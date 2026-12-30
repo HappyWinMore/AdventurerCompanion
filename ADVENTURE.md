@@ -231,3 +231,39 @@ merchant; verify actual catalogue rows, vendor names, profession filters,
 search, map numbers and one known vendor route in game. Confirm alternate
 provider fallback when ForeverDB is absent or disabled. No auto-buy,
 auto-learning, auto-crafting, automatic sending or movement is added.
+
+
+## AC-006 — workspace finishing pass
+
+The four top actions are **Notes**, **Request Item**, **Display Notes** and
+**New Note**. Notes opens the editor/inclusions; Patterns is available from
+that editor. New Note confirms before discarding a dirty draft. Request
+Item opens the selected character's request ledger (or chooses Request for
+a staged item). Only the logged-in character can originate a self request.
+The existing Manage items, Send to alt and Protect item workflows remain.
+
+The note editor draws a contrasting caret using the client's cursor-change
+event, with a focus border and normal arrow keys. Shift-click item links into
+the focused ID/link box via supported native linking paths. No native chat
+function is replaced; other fields and chat behaviour are retained. The
+single Add item / recipe action detects cached recipe class data, uses open
+merchant evidence when available, and saves an ordinary item bookmark
+when classification cannot be verified. No vendor position is invented.
+
+Right-click a location bookmark to select it, then Edit mark. Name, map ID
+and percentage coordinates can be edited and validated; the result is
+explicitly a manually edited waypoint rather than a recorded NPC sighting.
+Cancel edit preserves the original. Vendor evidence is not overwritten.
+
+Patterns: Vendor catalogue is a searchable cross-character vendor listing
+from the separate optional ForeverDB addon by Fatedfr (schema 1). It is not
+a built-in database. If unavailable, the reason appears above the rows;
+Refresh catalogue retries and rebuilds the session cache. At vendor uses
+the currently open merchant; Learned recipes reads the logged-in player's
+open profession. There is no exhaustive drop recipe database. Actual
+provider compatibility, coordinates and recipe inventory require live tests.
+
+Warlock: 1H swords, daggers, staves and wands; 2H swords appear as
+Unlearnable in All skills. The Undercity trainer can teach 2H swords to
+eligible classes; the trainer's general offerings do not imply that a
+Warlock is eligible. Reference: https://www.warcrafttavern.com/forever/guides/warlock-leveling/

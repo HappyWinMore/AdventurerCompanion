@@ -360,7 +360,7 @@ return function(T)
         assert(E.AddNote("Plain text"))
         e.SlashCmdList.AC("notes")
         local pane=AC.App.Notes.Frame
-        assert(m:FindVisibleText(pane,"Display notes")):Fire("OnClick")
+        assert(m:FindVisibleText(pane,"Display Notes")):Fire("OnClick")
         for _,caption in ipairs({"Relevant notes","Account overview"}) do
             assert(m:FindVisibleText(pane,caption)):Fire("OnClick")
         end
@@ -418,8 +418,8 @@ return function(T)
         local input=e.ACAdventureNotesScroll.scrollChild
         -- The pane also contains a context label with the same text.
         local newButton
-        for _,child in ipairs(e.ACNoteEditView.children) do
-            if child.kind=="Button" and child.text=="New note" then newButton=child; break end
+        for _,child in ipairs(e.ACExchangeFrame.children) do
+            if child.kind=="Button" and child.text=="New Note" then newButton=child; break end
         end
         assert(newButton):Fire("OnClick")
         T.equal(input:HasFocus(),true)
@@ -444,7 +444,7 @@ return function(T)
         T.equal(n.text,"Other editor saved")
         T.equal(input:GetText(),"Original draft")
         T.equal(#n.attachments,1)
-        assert(m:FindVisibleText(AC.App.Notes.Frame,"Display notes")):Fire("OnClick")
+        assert(m:FindVisibleText(AC.App.Notes.Frame,"Display Notes")):Fire("OnClick")
         local row=assert(m:FindVisibleText(AC.App.Notes.Frame,"Other editor saved"))
         row:Fire("OnClick"); row:Fire("OnClick")
         T.equal(input:GetText(),n.text)
@@ -464,4 +464,48 @@ return function(T)
         AC.App.Notes.Open(n.id); T.equal(pane:IsShown(),true)
         T.equal(#E.List("notes"),1)
     end)
+    T.test("AC-006: single Add item action classifies vendor recipes and ordinary items",function()
+        local m,e,AC,E=setup()
+        AC.App.Notes.Open()
+        local pane=e.ACExchangeFrame
+        e.MerchantFrame:Show()
+        e.ACNoteBookmarkItem:SetText("item:100")
+        assert(m:FindVisibleText(pane,"Add item / recipe")):Fire("OnClick")
+        local n=assert(E.List("notes")[1]); local a=n.attachments[1]
+        T.equal(a.kind,"vendor"); T.equal(a.profession,"Leatherworking")
+        T.equal(a.destination.npcID,12345); T.equal(a.price,500)
+        e.ACNoteBookmarkItem:SetText("item:300")
+        assert(m:FindVisibleText(pane,"Add item / recipe")):Fire("OnClick")
+        T.equal(n.attachments[2].kind,"item")
+        T.equal(n.attachments[2].destination,nil)
+    end)
+    T.test("AC-006: edit saved location without routing or changing note body or other bookmark",function()
+        local m,e,AC,E=setup()
+        local p=assert(AC.Destinations.Capture(true))
+        local n=assert(E.AddNote("Keep me",SELF,{kind="location",name=p.name,destination=p}))
+        assert(E.AddNoteAttachment(n.id,{kind="item",name="Cloth",itemID=300,itemKey="item:300",itemLink="item:300"}))
+        local pane=e.ACExchangeFrame
+        AC.App.Notes.Open(n.id)
+        assert(m:FindVisibleText(pane,"NPC")):Fire("OnClick","RightButton")
+        assert(m:FindVisibleText(pane,"Edit mark")):Fire("OnClick")
+        e.ACWaypointX:SetText("200")
+        assert(m:FindVisibleText(pane,"Save waypoint")):Fire("OnClick")
+        T.equal(n.attachments[1].destination.method,"nearby")
+        e.ACWaypointName:SetText("Meeting spot"); e.ACWaypointX:SetText("12.5"); e.ACWaypointY:SetText("75")
+        assert(m:FindVisibleText(pane,"Save waypoint")):Fire("OnClick")
+        T.equal(n.attachments[1].destination.method,"manual"); T.equal(n.attachments[1].destination.npcID,nil)
+        T.equal(n.attachments[1].destination.x,.125); T.equal(n.attachments[1].destination.name,"Meeting spot")
+        T.equal(n.attachments[2].kind,"item"); T.equal(n.text,"Keep me")
+    end)
+    T.test("AC-006: Warlock learns 1H swords only; All skills shows 2H unlearnable",function()
+        local _,_,AC=setup()
+        local c={details={className="WARLOCK"}}
+        local meta={level=20,faction="Horde",skillObservations={[43]=false}}
+        local by={}
+        for _,r in ipairs(AC.WeaponTrainers.Rows(c,meta)) do by[r.id]=r end
+        T.equal(by[43].trainers[1].name,"Archibald"); T.equal(by[55],nil)
+        for _,r in ipairs(AC.WeaponTrainers.Rows(c,meta,true)) do by[r.id]=r end
+        T.equal(by[55].state,"Unlearnable"); T.equal(#by[55].trainers,0)
+    end)
+
 end

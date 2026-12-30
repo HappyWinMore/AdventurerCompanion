@@ -26,7 +26,11 @@ end
 
 function D.Preview(recipient)
     -- If native capacity is unknown, show the outgoing ledger but don't attach.
-    return P.Build(recipient, C.Capacity() or 0)
+    local capacity = C.Capacity()
+    local preview = P.Build(recipient, capacity or 0)
+    preview.reason = C.AccountRestriction() or preview.reason
+        or (not capacity and "Open the native Send Mail tab to load attachment capacity." or nil)
+    return preview
 end
 
 function D.Prepare(preview)

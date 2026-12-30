@@ -15,7 +15,7 @@ function D.Valid(p)
         and type(p.x) == "number" and type(p.y) == "number"
         and p.x >= 0 and p.x <= 1 and p.y >= 0 and p.y <= 1 and not (p.x == 0 and p.y == 0)
         and D.Text(p.name) and (p.zone == nil or D.Text(p.zone))
-        and (p.method == "player" or p.method == "nearby" or p.method == "trainer" or p.method == "vendor")
+        and (p.method == "player" or p.method == "nearby" or p.method == "trainer" or p.method == "vendor" or p.method == "manual")
         and (p.npcID == nil or (type(p.npcID) == "number" and AC.Items.PositiveInteger(p.npcID)))
         and (p.observed == nil or (type(p.observed) == "number" and AC.Items.PositiveInteger(p.observed))))
 end
@@ -61,7 +61,7 @@ end
 
 function D.Describe(p)
     if not D.Valid(p) then return "Invalid destination" end
-    local prefix = p.method == "nearby" and "Last seen near " or p.method == "vendor" and "Database vendor: " or ""
+    local prefix = p.method == "nearby" and "Last seen near " or p.method == "vendor" and "Database vendor: " or p.method == "manual" and "Edited waypoint: " or ""
     return string.format("%s%s — %s %.1f, %.1f (#%d)",
         prefix,p.name,p.zone or "Map",p.x*100,p.y*100,p.mapID)
 end

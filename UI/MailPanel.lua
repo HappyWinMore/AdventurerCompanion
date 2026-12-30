@@ -68,6 +68,14 @@ function AC.MailPanel.Create()
         for i, key in ipairs(recipients) do if key == selected then selected = recipients[i+1] or selected; break end end
         page, confirmation = 1, nil; refresh()
     end)
+    local openSend = button(frame, "Open Send Mail", 110, -94, 240, function()
+        local restriction = C.AccountRestriction()
+        if restriction then message(restriction); return end
+        local mail, tab = _G.MailFrame, _G.MailFrameTab2
+        if not mail or not mail:IsShown() then message("Visit a mailbox first."); return end
+        if tab and tab.Click then tab:Click(); refresh()
+        else message("Click the native Send Mail tab yourself, then Refresh.") end
+    end)
     for i = 1, PAGE do
         local y = -146 - (i - 1) * 29
         local text = label(frame, 15, y, 335, 28)
@@ -134,6 +142,10 @@ function AC.MailPanel.Create()
         allow(previous, mode == "outgoing" and selected ~= recipients[1])
         allow(nextAlt, mode == "outgoing" and selected ~= recipients[#recipients])
         preview = nil
+        local prepareReady = false
+        local restriction = C.AccountRestriction()
+        local mail = _G.MailFrame
+        allow(openSend, not restriction and mail and mail:IsShown() and not (_G.SendMailFrame and _G.SendMailFrame:IsShown()))
         status:SetText("")
         if mode == "pending" then
             subtitle:SetText(pending and ("To: " .. plain(pending.address) .. " | " .. plain(pending.state)) or "No pending mail.")
@@ -165,9 +177,15 @@ function AC.MailPanel.Create()
                     lines[#lines+1] = row
                 end
                 local draft, why = C.Read()
-                message(preview.reason or (pending and "Resolve pending dispatch first.")
+                local ready, blocked = C.Ready()
+                local reason = preview.reason or (pending and "Resolve pending dispatch first.")
                     or (not draft and why) or (not C.Empty(draft) and "Existing native draft preserved.")
-                    or ("Preview: " .. #preview.attachments .. " attachment(s). Final postage shown by native mail."))
+                    or (not ready and blocked) or (draft and draft.price > draft.funds and "Insufficient postage.")
+                prepareReady = not reason and #preview.attachments > 0
+                message(reason or (#preview.attachments == 0 and "No verified eligible items in carried bags. Check bindings, protection and reservations."
+                    or ("Preview: " .. #preview.attachments .. " attachment(s). Final postage shown by native mail.")))
+            else
+                message(restriction or "Nothing queued for this sender. Use Alt requests to queue items, or add outgoing items in Character Exchange.")
             end
         end
         if not journal then message(problem) end
@@ -183,15 +201,21 @@ function AC.MailPanel.Create()
             if row and mode == "requests" then item.action:Show(); allow(item.action, journal and not pending and row.quantity > 0)
             else item.action:Hide() end
         end
-        allow(prepare, journal and not pending and preview and preview.address and not preview.reason and #preview.attachments > 0)
+        allow(prepare, journal and not pending and preview and preview.address and prepareReady)
         allow(confirm, mode == "pending" and pending ~= nil)
         allow(release, mode == "pending" and pending ~= nil)
     end
 
+    function api.Open(recipient)
+        local sender=AC.Characters.GetCurrentKey()
+        local queued=sender and #E.List("outgoing",nil,sender)>0
+        if recipient then selected=recipient end
+        mode, page, confirmation = D.Pending() and "pending" or (not queued and #P.Requests()>0 and "requests" or "outgoing"), 1, nil
+        AC.Windows.ShowStandalone(frame); refresh()
+    end
     function api.Toggle()
         if frame:IsShown() then frame:Hide(); return end
-        mode, page, confirmation = D.Pending() and "pending" or "outgoing", 1, nil
-        AC.Windows.ShowStandalone(frame); refresh()
+        api.Open()
     end
     api.Refresh = refresh
     E.Subscribe(function() if frame:IsShown() and not D.Busy() then confirmation = nil; refresh() end end)

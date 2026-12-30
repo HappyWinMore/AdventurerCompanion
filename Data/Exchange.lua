@@ -417,6 +417,32 @@ function E.AddNoteAttachment(id, value)
     return changed(record)
 end
 
+-- Replace only a selected location bookmark, after validating the whole
+-- destination. Vendor evidence and other note attachments are untouched.
+function E.EditLocationBookmark(id,index,expected,name,map,x,y)
+    local data,err=AC.ExchangeStore.Get()
+    if not data then return nil,err end
+    local r=data.notes[id]
+    local a=r and r.attachments and r.attachments[index]
+    if not a or a~=expected or a.kind~="location" then return nil,"Select a location bookmark again." end
+    local d=AC.Destinations
+    local mapID=AC.Items.PositiveInteger(map)
+    local mx,my=tonumber(x),tonumber(y)
+    if not mapID or not mx or not my then return nil,"Enter map ID and percentage coordinates." end
+    local info=d.Read(_G.C_Map and C_Map.GetMapInfo,mapID)
+    if mapID~=a.destination.mapID and (type(info)~="table" or not d.Text(info.name)) then return nil,"Unknown map ID." end
+    local dest={mapID=mapID,x=mx/100,y=my/100,name=name,
+        zone=type(info)=="table" and d.Text(info.name) and info.name or (mapID==a.destination.mapID and a.destination.zone or nil),
+        method="manual"}
+    if not d.Valid(dest) then return nil,"Invalid waypoint name or coordinates (0–100). Nothing changed." end
+    local replacement={kind="location",name=name,destination=dest,discoveredBy=a.discoveredBy}
+    replacement=AC.NoteAttachments.Copy(replacement)
+    if not replacement then return nil,"Invalid bookmark." end
+    r.attachments[index]=replacement
+    stamp(r)
+    return changed(r)
+end
+
 function E.RemoveNoteAttachment(id, index, expected)
     local data, err = AC.ExchangeStore.Get()
     if not data then return nil, err end

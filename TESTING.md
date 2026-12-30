@@ -401,3 +401,36 @@ Visual checks before committing:
   cancellation. Skills & Training and all original checks still pass.
 
 These checks are not substitutes for a real-client provider/skin test.
+
+
+### AC-006 — release-candidate acceptance
+
+12 additional mocked Lua tests (346 total): cursor coordinates and focus
+visibility; legacy and modern focused ID/link paths; tab/draft navigation;
+selected linked item highlight; optional catalogue retry; automatic
+recipe/item classification with merchant evidence; waypoint editing;
+Warlock weapon eligibility; shield comparison and two-hand conflict;
+trial-account restriction; explicit native Send Mail tab; empty-slot
+sentinel and occupied-slot validation. Existing regressions remain intact.
+
+Live checks (not simulated by Lua):
+- Cursor visible inside the note, click to position, arrows, backspace,
+  multiline scrolling, save/reopen and reload. Test native and Ellesmere.
+- Focus ID/link then Shift-click native bag, Baganator, native/skin vendor.
+  Check link field captures correct identity; unrelated chat works.
+- Test tabs and selection, note attachment highlight, remove/unlink,
+  request/queue/protect and draft recovery. Try editing a saved waypoint;
+  invalid percentages must leave it unchanged, and navigation is explicit.
+- At vendor and Learned recipes; optional ForeverDB catalog outside
+  vendor, missing-provider message, refresh, profession filter, actual
+  vendor/location verification. Test cookbook and craftable bag suggestions.
+- Test gear across classes, including shields, holdables and two-hand
+  combinations. Confirm Skills & Training 1H/2H class distinction.
+- With an account permitted to mail, use cheap unbound non-protected
+  items, open Mail review from ledger or /ac mail, check reason if
+  Prepare draft disabled, then verify recipient/quantity/postage in native
+  Send Mail. Press Send yourself; confirm verified quantities and test
+  cancellation, alternative recipient, partial stacks and journal reload.
+- Check BugSack, missing optional addons, drag/strata and the original
+  27 checks before publishing. ElvUI and exhaustive drop catalogue are
+  not included in this release candidate; no public version bump or tag.

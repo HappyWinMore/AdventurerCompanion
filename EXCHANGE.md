@@ -243,3 +243,14 @@ Batch 6 introduced actionable bookmarks. Since Batch 7e they live in the
 shared Notes & items and Patterns pages. Existing notes and bookmarks retain
 their identities and contents. See ADVENTURE.md. No automated
 crafting/purchase or mail sending is added.
+
+
+## AC-006 — release-candidate controls
+
+The workspace uses Notes / Request Item / Display Notes / New Note. The
+Patterns action is available in the editor. Clicking an inclusion with an
+attached note opens its explanation and highlights only that selected item;
+unlinked records still open the existing ledger for review. The highlight
+is not a new reservation or a change to protection. Manage items remains
+available for detailed quantities, removal, requests and outgoing review.
+The Mail shortcut opens the dispatch review, preferring the selected alt.

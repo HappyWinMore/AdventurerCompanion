@@ -142,6 +142,9 @@ return function(options)
     function methods:SetNumeric(value) self.numeric = value end
     function methods:SetMaxLetters(value) self.maxLetters = value end
     function methods:SetMultiLine(value) self.multiLine = value end
+    function methods:SetAltArrowKeyMode(value) self.altArrow=value end
+    function methods:SetBlinkSpeed(value) self.blinkSpeed=value end
+    function methods:SetCursorPosition(value) self.cursorPosition=value end
     function methods:SetAutoFocus(value) self.autoFocus = value end
     function methods:SetFontObject(value) self.fontObject = value end
     function methods:SetJustifyV(value) self.justifyV = value end
@@ -263,6 +266,17 @@ return function(options)
     env.IsAltKeyDown = function() return mock.alt end
     env.InCombatLockdown = function() return mock.combat end
     env.ChatEdit_InsertLink = function(link) mock.chatLink = link end
+    env.ChatFrameUtil = {InsertLink=function(link) mock.chatLink=link end}
+    env.HandleModifiedItemClick = function(link) env.ChatEdit_InsertLink(link) end
+    env.hooksecurefunc = function(a,b,c)
+        local owner,key,hook = type(a)=="table" and a or env, type(a)=="table" and b or a, type(a)=="table" and c or b
+        local original=assert(owner[key])
+        owner[key]=function(...)
+            local results={original(...)}
+            hook(...)
+            return unpack(results)
+        end
+    end
     env.GetBindingKey = function(action)
         local keys = {}
         for key, value in pairs(mock.bindings) do

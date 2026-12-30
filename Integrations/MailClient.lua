@@ -33,7 +33,12 @@ function C.Read()
         for i = 1, capacity do
             local label, id, texture, count = GetSendMailItem(i)
             local link = GetSendMailItemLink(i)
-            if label or id or texture or link or (count and count ~= 0) then
+            local has = type(_G.HasSendMailItem) == "function" and _G.HasSendMailItem(i)
+            -- Some client builds use zero sentinel values for empty slots.
+            -- Treat positive evidence as an attachment, and fail closed if
+            -- presence is reported but identity/count cannot be read.
+            if has or (label and label ~= "") or (id and id ~= 0) or (texture and texture ~= 0) or
+                (link and link ~= "") or (count and count ~= 0) then
                 local item = AC.Items.Identity({ itemID = id, itemLink = link })
                 if not item or type(link) ~= "string" or not AC.Items.PositiveInteger(count) then
                     error("Attachment identity unavailable")
@@ -54,7 +59,21 @@ function C.Empty(draft)
         and draft.money == 0 and draft.cod == 0 and draft.count == 0
 end
 
+-- A positive client restriction is a block, never a reason to attempt
+-- an alternate path around the game's mailing rules.
+function C.AccountRestriction()
+    for _, name in ipairs({"IsTrialAccount", "IsVeteranTrialAccount"}) do
+        local fn = _G[name]
+        if type(fn) == "function" then
+            local ok, restricted = pcall(fn)
+            if ok and restricted == true then return "The client reports trial-account restrictions; mail may be unavailable." end
+        end
+    end
+end
+
 function C.Ready()
+    local restriction = C.AccountRestriction()
+    if restriction then return nil, restriction end
     if not GetCursorInfo or GetCursorInfo() ~= nil then return nil, "Empty the cursor first." end
     if not InCombatLockdown or InCombatLockdown() then return nil, "Leave combat first." end
     local api = _G.C_Mail

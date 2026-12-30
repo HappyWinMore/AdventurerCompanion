@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased — development release candidate (AC-006)
+
+- Add shared character/global/group notes, item explanations, bookmarks and vendor/learned recipe reminders within one attached workspace.
+- Add per-character equipment and crafting upgrade review, item requests, outgoing queues and protected quest items.
+- Add Skills & Training and optional Polestar, Shortest Path Forever and TomTom navigation.
+- Refine linked window movement and Ellesmere shell integration.
+- Add a visible note caret, focused ID/link Shift-click handling, simplified navigation and a single recipe/item bookmark action.
+- Highlight only the selected inclusion whose attached note is open; allow manually editing valid location bookmarks.
+- Clarify optional ForeverDB catalogue availability and refresh.
+- Add direct mail-review access, explicit Send Mail tab action, readiness and eligibility diagnostics, and empty-slot readback compatibility. Sending and reconciliation remain explicit player actions.
+- Full offline regression and packaging checks; live-client acceptance remains pending. Public version unchanged.
+
 ## 0.5.0 — First independent release
 
 - Introduce Adventurer Companion as the independent successor to Syndicator Gear Viewer.
